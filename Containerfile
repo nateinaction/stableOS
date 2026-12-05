@@ -1,7 +1,7 @@
 FROM quay.io/fedora-ostree-desktops/cosmic-atomic:44@sha256:e43ba20b735e8774739c2a7c29524d53b51eab15948c9fcc66b8687b25adbeab
 
 LABEL title="stableOS" \
-      description="Custom Fedora bootc COSMIC desktop environment" \
+      description="Immutable, reproducible Fedora bootc desktop with COSMIC" \
       source="https://github.com/nateinaction/stableOS"
 
 # Bake in the cosign public key and container signature policy so installed
@@ -166,6 +166,15 @@ RUN rpm --import https://downloads.1password.com/linux/keys/1password.asc && \
         --set=repo_gpgcheck=1 \
         --set=gpgkey=https://downloads.1password.com/linux/keys/1password.asc && \
     dnf5 install -y 1password 1password-cli && \
+    dnf5 clean all
+
+# Replace GNU coreutils with uutils-coreutils, a memory-safe Rust
+# reimplementation. Ref: ADR-0019 (rust-uutils-coreutils)
+RUN dnf5 install -y uutils-coreutils && \
+    for uu in /usr/bin/uu_*; do \
+        name="$(basename "${uu}")" && \
+        ln -sf "${uu}" "/usr/bin/${name#uu_}"; \
+    done && \
     dnf5 clean all
 
 # Copy skeleton defaults for new users.
