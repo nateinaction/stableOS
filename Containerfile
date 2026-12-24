@@ -1,4 +1,4 @@
-FROM quay.io/fedora-ostree-desktops/cosmic-atomic:44@sha256:56d2f9dde7d307a92c6233398e7f50e70410f1b5cabbc27a290994e28cd97e6e
+FROM quay.io/fedora-ostree-desktops/cosmic-atomic:44@sha256:bfb1547298356ee7f46f704700af1c538dc2354b9c21aca8019c401bb57e658e
 
 LABEL title="stableOS" \
       description="Custom Fedora bootc COSMIC desktop environment" \
