@@ -17,6 +17,19 @@ fileExistenceTests:
   - name: 'applesmc module-load config exists'
     path: '/usr/lib/modules-load.d/applesmc.conf'
     shouldExist: true
+  - name: 'macbook SD reader recovery helper exists and is executable'
+    path: '/usr/libexec/macbook-sdreader-recover'
+    shouldExist: true
+    permissions: '-rwxr-xr-x'
+  - name: 'macbook SD reader suspend service exists'
+    path: '/usr/lib/systemd/system/macbook-sdreader-suspend.service'
+    shouldExist: true
+  - name: 'macbook SD reader recover service exists'
+    path: '/usr/lib/systemd/system/macbook-sdreader-recover.service'
+    shouldExist: true
+  - name: 'macbook SD reader bootc karg drop-in exists'
+    path: '/usr/lib/bootc/kargs.d/10-macbook-sdreader.toml'
+    shouldExist: true
   - name: 'cosign public key exists'
     path: '/etc/pki/containers/stableos.pub'
     shouldExist: true
@@ -52,6 +65,9 @@ fileContentTests:
   - name: 'nix.conf enables flakes'
     path: '/etc/nix/nix.conf'
     expectedContents: ['nix-command flakes']
+  - name: 'macbook SD reader karg disables LPM for 05ac:8406'
+    path: '/usr/lib/bootc/kargs.d/10-macbook-sdreader.toml'
+    expectedContents: ['usbcore\.quirks=05ac:8406:k']
 
 commandTests:
   - name: 'tailscale is installed'
@@ -121,6 +137,18 @@ commandTests:
   - name: 'nix-daemon.socket is enabled'
     command: 'systemctl'
     args: ['is-enabled', 'nix-daemon.socket']
+    exitCode: 0
+  - name: 'macbook-sdreader-suspend.service is enabled'
+    command: 'systemctl'
+    args: ['is-enabled', 'macbook-sdreader-suspend.service']
+    exitCode: 0
+  - name: 'macbook-sdreader-recover.service is enabled'
+    command: 'systemctl'
+    args: ['is-enabled', 'macbook-sdreader-recover.service']
+    exitCode: 0
+  - name: 'macbook-sdreader-recover runs --help cleanly'
+    command: '/usr/libexec/macbook-sdreader-recover'
+    args: ['--help']
     exitCode: 0
   - name: 'nix-daemon-socket SELinux module is installed'
     command: 'semodule'

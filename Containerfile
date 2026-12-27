@@ -124,6 +124,20 @@ RUN dnf5 install -y \
 # Force-load applesmc so the MacBook keyboard backlight LED is available.
 COPY files/modules-load.d/applesmc.conf /usr/lib/modules-load.d/
 
+# Power-cycle the MacBookAir6,2 internal SD card reader (05ac:8406) across S3
+# sleep and disable USB 3.0 LPM on it to prevent CRC write errors.
+#
+# Apple's SSDT3 (\_SB.PCI0.XHC1) skips warm-resetting USB 3.0 port 3 on wake
+# and expects the OS to toggle Intel Lynx Point-LP GPIO 44 via SPWR(0)/SPWR(1).
+# Linux never calls SPWR, so the reader disconnects on resume and stays missing
+# until reboot. Both units no-op cleanly on non-MacBookAir6,2 hardware, and the
+# bootc karg is scoped to VID:PID 05ac:8406.
+COPY --chmod=0755 files/libexec/macbook-sdreader-recover /usr/libexec/macbook-sdreader-recover
+COPY files/systemd/macbook-sdreader-suspend.service /usr/lib/systemd/system/
+COPY files/systemd/macbook-sdreader-recover.service /usr/lib/systemd/system/
+COPY files/bootc/kargs.d/10-macbook-sdreader.toml /usr/lib/bootc/kargs.d/
+RUN systemctl enable macbook-sdreader-suspend.service macbook-sdreader-recover.service
+
 # Enable automatic image updates via bootc.
 RUN systemctl enable bootc-fetch-apply-updates.timer
 

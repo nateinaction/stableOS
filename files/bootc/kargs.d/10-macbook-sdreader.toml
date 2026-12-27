@@ -1,0 +1,5 @@
+# Disable USB 3.0 Link Power Management (U1/U2) on the Apple Internal Memory
+# Card Reader (05ac:8406), which otherwise triggers Data phase CRC write errors.
+# Scoped to VID:PID 05ac:8406; no effect on other hardware.
+kargs = ["usbcore.quirks=05ac:8406:k"]
+match-architectures = ["x86_64"]
