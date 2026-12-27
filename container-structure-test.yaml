@@ -167,3 +167,23 @@ commandTests:
     command: 'rpm'
     args: ['-q', 'firefox']
     exitCode: 1
+  - name: 'ls is uutils coreutils'
+    command: 'ls'
+    args: ['--version']
+    expectedOutput: ['uutils coreutils']
+    exitCode: 0
+  - name: 'cp is uutils coreutils'
+    command: 'cp'
+    args: ['--version']
+    expectedOutput: ['uutils coreutils']
+    exitCode: 0
+  - name: 'mv is uutils coreutils'
+    command: 'mv'
+    args: ['--version']
+    expectedOutput: ['uutils coreutils']
+    exitCode: 0
+  - name: 'sort is uutils coreutils'
+    command: 'sort'
+    args: ['--version']
+    expectedOutput: ['uutils coreutils']
+    exitCode: 0
