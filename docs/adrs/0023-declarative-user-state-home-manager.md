@@ -84,6 +84,13 @@ shells (migration tracked in
   hooks or out-of-store links rather than read-only `/nix/store` symlinks.
   Secrets remain runtime-fetched via `with-secret` (`op read`), keeping
   plaintext credentials out of `/nix/store`.
+- **Package source and trust order:** Prefer `nixpkgs` (or SHA-256-pinned
+  official upstream `fetchurl` derivations) first on both Linux and macOS; use
+  verified Flathub apps only where Linux sandboxing is wanted; fall back to
+  official macOS vendor installers or Homebrew Casks (avoiding `:no_check`
+  where possible) only when `/nix/store` breaks Apple code signing, Touch ID,
+  TCC permissions, or Network Extensions (such as 1Password or Tailscale on
+  macOS).
 - **Per-project dev shells unchanged:** `direnv` + `nix-direnv` continues to
   auto-activate project `flake.nix` dev shells on `cd`.
 
