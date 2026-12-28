@@ -6,6 +6,54 @@
 }:
 let
   cfg = config.stableos.desktop;
+
+  # Default to horizontal workspaces so COSMIC's built-in 4-finger swipe
+  # switches workspaces left/right; users can still override this in COSMIC
+  # Settings (~/.config/cosmic/com.system76.CosmicComp/v1/workspaces).
+  cosmicWorkspaceDefaults = pkgs.writeTextDir "share/cosmic/com.system76.CosmicComp/v1/workspaces" ''
+    (
+        workspace_mode: OutputBound,
+        workspace_layout: Horizontal,
+        action_on_typing: None,
+        workspace_wraparound: true,
+    )
+  '';
+
+  # Upstream COSMIC 1.12.0 ships com.system76.CosmicWorkspaces.desktop and
+  # com.system76.CosmicAppLibrary.desktop without Name[es] entries (causing the
+  # top-bar Workspaces/Applications buttons to fall back to English under es*
+  # locales), and com.system76.CosmicPanelAppButton.desktop with a `Name[es]==`
+  # typo. Shadow only those .desktop files via hiPrio so no COSMIC Rust packages
+  # need to be rebuilt; guards keep upgrades safe once upstream adds them.
+  cosmicDesktopEntryI18nFix = pkgs.runCommand "cosmic-desktop-entry-es-fix" { } ''
+    mkdir -p "$out/share/applications"
+
+    patch_name_es() {
+      local src="$1"
+      local dst="$out/share/applications/$(basename "$src")"
+      local label="$2"
+      if grep -q '^Name\[es\]=' "$src"; then
+        cp "$src" "$dst"
+      else
+        awk -v label="$label" '
+          !inserted && /^Name=/ { print; print "Name[es]=" label; inserted = 1; next }
+          { print }
+        ' "$src" > "$dst"
+      fi
+    }
+
+    patch_name_es \
+      "${pkgs.cosmic-workspaces-epoch}/share/applications/com.system76.CosmicWorkspaces.desktop" \
+      "Espacios de trabajo"
+
+    patch_name_es \
+      "${pkgs.cosmic-app-library}/share/applications/com.system76.CosmicAppLibrary.desktop" \
+      "Aplicaciones"
+
+    sed 's/^Name\[es\]==/Name[es]=/' \
+      "${pkgs.cosmic-applets}/share/applications/com.system76.CosmicPanelAppButton.desktop" \
+      > "$out/share/applications/com.system76.CosmicPanelAppButton.desktop"
+  '';
 in
 {
   options.stableos.desktop = {
@@ -49,6 +97,8 @@ in
     fonts.enableDefaultPackages = true;
 
     environment.systemPackages = [
+      (lib.hiPrio cosmicWorkspaceDefaults)
+      (lib.hiPrio cosmicDesktopEntryI18nFix)
       pkgs.alacritty
       # Wayland CLI clipboard parity (wl-copy/wl-paste) for Helix and CLI tools
       # like gh; kept in the desktop layer rather than headless base/dotfiles.
