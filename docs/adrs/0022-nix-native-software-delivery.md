@@ -4,7 +4,7 @@
 - Date: 2026-12-27
 - Deciders: nateinaction
 - Guiding principles: [Layered Software Delivery](../ARCHITECTURE.md#4-layered-software-delivery), [One Way to Do Things](../ARCHITECTURE.md#7-one-way-to-do-things), [User State Is Declared by Users, Not the Build](../ARCHITECTURE.md#8-user-state-is-declared-by-users-not-the-build)
-- Supersedes: [ADR 0007](0007-layered-software-delivery.md)
+- Supersedes: [ADR 0007](0007-layered-software-delivery.md), [ADR 0015](0015-password-management.md)
 
 ## Context and Problem Statement
 
@@ -48,9 +48,13 @@ and user layers while keeping Flatpak declaratively for sandboxed GUI apps.
 1. **NixOS system modules (this flake):** system daemons, hardware drivers and
    quirks, desktop environment, and privileged integrations (`cosmic`,
    `tailscale`, `broadcom_sta`, `applesmc`, MacBook SD reader recovery,
-   `programs._1password` / `programs._1password-gui`, `uutils-coreutils-noprefix`
-   per [ADR 0019](0019-rust-uutils-coreutils.md), plus baseline shell/editor
-   availability such as `fish`, `helix`, `alacritty`, `direnv`).
+   `programs._1password` / `programs._1password-gui` (opt-out per host; supersedes
+   [ADR 0015](0015-password-management.md)'s Flatpak-only rule),
+   `uutils-coreutils-noprefix` via `environment.systemPackages` (pragmatic
+   PATH-level implementation of [ADR 0019](0019-rust-uutils-coreutils.md) that
+   preserves `cache.nixos.org` hits instead of triggering full-closure rebuilds),
+   plus baseline shell/editor availability such as `fish`, `helix`, `alacritty`,
+   `direnv`).
 2. **Flatpak via `nix-flatpak` (opt-in sandboxed GUI tier):** high-exposure GUI
    applications that benefit from desktop portal isolation (most notably
    Firefox, and optionally apps like Discord). Declared in Nix rather than an

@@ -68,6 +68,11 @@ repository (implementation tracked in
   `impermanence` module. Anything written outside declared paths vanishes on
   reboot, providing stronger anti-drift guarantees than Fedora Atomic's mutable
   `/var`.
+- **Layered, composable NixOS modules:** The flake separates a generic headless
+  `base` module (suitable for both servers and desktops), role modules
+  (`desktop`, `server`) layered on top, and reusable per-model hardware modules
+  so individual machines are thin host variants (either under `hosts/` or in a
+  downstream flake importing `stableOS.nixosModules.*`).
 - **Declarative disks and installer ISO:** Partition layout is declared with
   `disko`, and the flake exports a custom installer ISO replacing
   `bootc-image-builder`.

@@ -21,7 +21,7 @@ rather than editing history.
 | [0012](0012-shell.md) | Use fish as the interactive shell | Accepted |
 | [0013](0013-private-mesh-networking.md) | Use Tailscale for private mesh networking | Accepted |
 | [0014](0014-default-editor.md) | Use Helix as the default editor | Accepted |
-| [0015](0015-password-management.md) | Password management | Accepted |
+| [0015](0015-password-management.md) | Password management | Superseded by [0022](0022-nix-native-software-delivery.md) |
 | [0016](0016-nix-store-on-immutable-host.md) | Hosting the Nix store on an immutable host | Superseded by [0020](0020-build-on-nixos-with-impermanence.md) |
 | [0017](0017-terminal-emulator-alacritty.md) | Use Alacritty as the terminal emulator | Accepted |
 | [0018](0018-remove-fuzzy-finding-and-directory-navigation.md) | Remove fzf and zoxide from the image | Accepted |
