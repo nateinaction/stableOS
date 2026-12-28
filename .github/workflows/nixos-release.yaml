@@ -1,0 +1,153 @@
+name: NixOS release upgrade
+
+# Check weekly for a new GA NixOS stable release (YY.05 / YY.11), update
+# flake.nix + flake.lock, and open an auto-merging PR gated by CI.
+on:
+  schedule:
+    # Weekly on Monday at 09:00 UTC; fast no-op when already on the latest GA release.
+    - cron: "0 9 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: nixos-release
+  cancel-in-progress: false
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Check latest GA NixOS release
+        id: check
+        run: |
+          set -euo pipefail
+
+          current="$(sed -nE 's|.*github:NixOS/nixpkgs/nixos-([0-9]{2}\.[0-9]{2}).*|\1|p' flake.nix | head -n 1)"
+          if [ -z "$current" ]; then
+            echo "Could not find a nixos-YY.MM nixpkgs input in flake.nix" >&2
+            exit 1
+          fi
+
+          # Require maintained YY.MM releases at least 3 days past releaseDate
+          # (matching renovate.json minimumReleaseAge) to avoid day-0 cache churn.
+          latest="$(
+            curl -fsSL https://endoflife.date/api/v1/products/nixos/ | jq -r '
+              .result.releases
+              | map(
+                  select(
+                    .isMaintained == true
+                    and (.name | test("^[0-9]{2}\\.[0-9]{2}$"))
+                    and (.releaseDate != null)
+                    and ((now - ((.releaseDate + "T00:00:00Z") | fromdateiso8601)) >= 259200)
+                  )
+                )
+              | sort_by(.name | split(".") | map(tonumber))
+              | last
+              | .name // empty
+            '
+          )"
+
+          if ! [[ "$latest" =~ ^[0-9]{2}\.[0-9]{2}$ ]]; then
+            echo "Could not determine latest maintained NixOS release (got: '$latest')" >&2
+            exit 1
+          fi
+
+          IFS=. read -r cur_yy cur_mm <<< "$current"
+          IFS=. read -r lat_yy lat_mm <<< "$latest"
+          cur_num=$((10#$cur_yy * 100 + 10#$cur_mm))
+          lat_num=$((10#$lat_yy * 100 + 10#$lat_mm))
+
+          echo "Current NixOS release in flake.nix: $current"
+          echo "Latest eligible GA NixOS release:   $latest"
+
+          needs_update="false"
+          if [ "$lat_num" -gt "$cur_num" ]; then
+            # Confirm the upstream nixpkgs branch exists before attempting an upgrade.
+            git ls-remote --exit-code --heads https://github.com/NixOS/nixpkgs.git "refs/heads/nixos-$latest" >/dev/null
+            needs_update="true"
+          fi
+
+          {
+            echo "current=$current"
+            echo "latest=$latest"
+            echo "needs_update=$needs_update"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Install Nix
+        if: steps.check.outputs.needs_update == 'true'
+        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32
+
+      - name: Update flake.nix and flake.lock
+        if: steps.check.outputs.needs_update == 'true'
+        env:
+          CURRENT: ${{ steps.check.outputs.current }}
+          LATEST: ${{ steps.check.outputs.latest }}
+        run: |
+          set -euo pipefail
+
+          sed -i "s|github:NixOS/nixpkgs/nixos-${CURRENT}|github:NixOS/nixpkgs/nixos-${LATEST}|g" flake.nix
+          if git diff --quiet flake.nix; then
+            echo "Expected flake.nix to change from nixos-${CURRENT} to nixos-${LATEST}" >&2
+            exit 1
+          fi
+
+          nix flake update nixpkgs
+
+      - name: Create pull request and enable auto-merge
+        if: steps.check.outputs.needs_update == 'true'
+        env:
+          CURRENT: ${{ steps.check.outputs.current }}
+          LATEST: ${{ steps.check.outputs.latest }}
+          GH_TOKEN: ${{ secrets.NIXOS_RELEASE_TOKEN || github.token }}
+          HAS_RELEASE_TOKEN: ${{ secrets.NIXOS_RELEASE_TOKEN != '' }}
+        run: |
+          set -euo pipefail
+
+          branch="deps/nixos-${LATEST}"
+          title="feat(deps): upgrade NixOS to ${LATEST}"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -b "$branch"
+          git add flake.nix flake.lock
+          git commit -m "$title"
+
+          gh auth setup-git
+
+          existing_pr="$(gh pr list --head "$branch" --state open --json url --jq '.[0].url // empty')"
+
+          if [ -n "$existing_pr" ]; then
+            echo "Updating existing PR: $existing_pr"
+            git push --force origin "HEAD:refs/heads/$branch"
+            pr_url="$existing_pr"
+          else
+            git push --force origin "HEAD:refs/heads/$branch"
+            pr_body="$(cat <<EOF
+          Upgrades \`nixpkgs\` in \`flake.nix\` from \`nixos-${CURRENT}\` to \`nixos-${LATEST}\` and updates \`flake.lock\`.
+
+          - Release notes: https://nixos.org/manual/nixos/stable/release-notes#sec-release-${LATEST}
+          - \`system.stateVersion\` in \`modules/base.nix\` is intentionally left unchanged.
+          - Auto-merge is enabled and will squash-merge once required CI checks (\`lint\`, \`check\`, \`build\`, and \`conventional-title\`) pass.
+          EOF
+          )"
+            pr_url="$(gh pr create --base main --head "$branch" --title "$title" --body "$pr_body")"
+          fi
+
+          if [ "$HAS_RELEASE_TOKEN" != "true" ]; then
+            echo "::warning::NIXOS_RELEASE_TOKEN is not set; PRs created with GITHUB_TOKEN do not trigger pull_request CI workflows automatically."
+          fi
+
+          auto_merge_enabled="$(gh pr view "$pr_url" --json autoMergeRequest --jq '.autoMergeRequest != null')"
+          if [ "$auto_merge_enabled" != "true" ]; then
+            gh pr merge --auto --squash --delete-branch "$pr_url"
+          fi

@@ -49,7 +49,7 @@ See [`docs/deployment.md`](docs/deployment.md) for:
 - `modules/`: core OS modules (`base`, `desktop`, `disko`, `flatpak`, `impermanence`, `onepassword`, `tailscale`, `updates`), role profiles (`profiles/base.nix`, `profiles/desktop.nix`, `profiles/server.nix`), and hardware modules (`hardware/macbook-air-6-2*.nix`)
 - `hosts/`: host variants (`macbook-air`, `desktop`, `server`, and the custom installer `iso`)
 - `tests/`: QEMU `nixosTest` suite (`stableos-vm.nix`) verifying boot and impermanence persistence across reboots
-- `.github/workflows/`: CI (`ci.yaml`), on-demand installer ISO build (`iso.yml`), and conventional PR title check (`pr-title.yaml`)
+- `.github/workflows/`: CI (`ci.yaml`), weekly NixOS stable release upgrade (`nixos-release.yaml`), on-demand installer ISO build (`iso.yml`), and conventional PR title check (`pr-title.yaml`)
 - `renovate.json`: automated `flake.lock` and GitHub Actions updates
 - `docs/`: architecture principles ([`ARCHITECTURE.md`](docs/ARCHITECTURE.md)), ADRs ([`adrs/`](docs/adrs/README.md)), [`deployment.md`](docs/deployment.md), and [`contributing.md`](docs/contributing.md)
 - `AGENTS.md`: agent-focused commands, conventions, and traps

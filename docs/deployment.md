@@ -60,19 +60,21 @@ stableOS is structured in layers so individual machines are thin variants (eithe
 
 ## Automated updates and rollback
 
-1. **Renovate** opens PRs bumping `flake.lock` and GitHub Actions pins.
+1. **Renovate** opens PRs bumping `flake.lock` (on the pinned `nixos-YY.MM` branch) and GitHub Actions pins.
 
-2. **GitHub Actions (`.github/workflows/ci.yaml`)** runs `lint`, `check` (`nix flake check --no-build --all-systems`, dynamic evaluation of all `nixosConfigurations`, and Renovate validation), and `build` (QEMU impermanence VM test). Passing non-major PRs automerge to `main`, and `release` tags `vX.Y.Z` releases via `semantic-release`.
+2. **NixOS release workflow (`.github/workflows/nixos-release.yaml`)** checks weekly for a new GA NixOS stable release (`YY.05` / `YY.11`, at least 3 days after release), updates `flake.nix` + `flake.lock`, opens a `feat(deps): upgrade NixOS to <version>` PR, and enables squash auto-merge once CI passes (`system.stateVersion` is intentionally left unchanged).
 
-3. **Hosts** run `system.autoUpgrade` daily (`nixos-upgrade.timer`), pulling `github:nateinaction/stableOS#<host>` with `--refresh`, `operation = "boot"`, and `allowReboot = false`. Nix verifies `cache.nixos.org` ed25519 signatures and pinned SHA-256 hashes automatically.
+3. **GitHub Actions (`.github/workflows/ci.yaml`)** runs `lint`, `check` (`nix flake check --no-build --all-systems`, dynamic evaluation of all `nixosConfigurations`, and Renovate validation), and `build` (QEMU impermanence VM test). Passing PRs automerge to `main`, and `release` tags `vX.Y.Z` releases via `semantic-release`.
 
-4. To trigger an upgrade manually:
+4. **Hosts** run `system.autoUpgrade` daily (`nixos-upgrade.timer`), pulling `github:nateinaction/stableOS#<host>` with `--refresh`, `operation = "boot"`, and `allowReboot = false`. Nix verifies `cache.nixos.org` ed25519 signatures and pinned SHA-256 hashes automatically.
+
+5. To trigger an upgrade manually:
 
    ```bash
    sudo nixos-rebuild boot --flake github:nateinaction/stableOS#macbook-air --refresh
    ```
 
-5. To roll back a misbehaving generation, pick the previous generation in the `systemd-boot` menu at boot, or run:
+6. To roll back a misbehaving generation, pick the previous generation in the `systemd-boot` menu at boot, or run:
 
    ```bash
    sudo nixos-rebuild switch --rollback
@@ -83,10 +85,12 @@ stableOS is structured in layers so individual machines are thin variants (eithe
 | Name | Where configured | Purpose |
 | --- | --- | --- |
 | `GITHUB_TOKEN` | Built-in GitHub Actions token | Tags GitHub releases (`contents: write` on `release`). |
+| `NIXOS_RELEASE_TOKEN` | Repository Actions secret | Fine-grained PAT scoped to `nateinaction/stableOS` (`Contents: Read and write`, `Pull requests: Read and write`) so PRs opened by `nixos-release.yaml` trigger `pull_request` CI checks and auto-merge. |
 
 ## Where CI config lives
 
 - [`.github/workflows/ci.yaml`](../.github/workflows/ci.yaml): `lint` (gitleaks + pre-commit), `check` (flake schema check, host/ISO evaluation, and Renovate validation), `build` (QEMU impermanence VM test), and `release` (`semantic-release`).
+- [`.github/workflows/nixos-release.yaml`](../.github/workflows/nixos-release.yaml): weekly check for new GA NixOS stable releases (`YY.05` / `YY.11`) with auto-merging PRs.
 - [`.github/workflows/pr-title.yaml`](../.github/workflows/pr-title.yaml): enforces conventional PR titles for squash merges.
 - [`.github/workflows/iso.yml`](../.github/workflows/iso.yml): on-demand NixOS installer ISO build.
 - [`.releaserc.json`](../.releaserc.json): semantic-release configuration (`v${version}` tags on `main`).

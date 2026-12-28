@@ -21,6 +21,13 @@
   },
   "packageRules": [
     {
+      "description": "NixOS release branch bumps are handled by .github/workflows/nixos-release.yaml",
+      "matchManagers": ["nix"],
+      "matchDepNames": ["nixpkgs"],
+      "matchUpdateTypes": ["major", "minor"],
+      "enabled": false
+    },
+    {
       "description": "Major updates wait for a human",
       "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
       "automerge": true
