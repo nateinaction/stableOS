@@ -9,10 +9,10 @@ IMAGE_TAG ?= latest
 CONTAINERFILE ?= ./Containerfile
 PLATFORM ?= linux/amd64
 
-# Dev/lint/test tools (hadolint, container-structure-test, fish, pre-commit)
-# come from the flake.nix dev shell -- run inside `nix develop` / direnv so they
-# are on PATH. podman ships in the Fedora Atomic base OS and is preinstalled on
-# CI runners; override PODMAN to point elsewhere if needed.
+# Dev/lint/test tools (hadolint, container-structure-test, fish, pre-commit,
+# rumdl, etc.) come from the flake.nix dev shell -- run inside `nix develop` /
+# direnv so they are on PATH. podman ships in the Fedora Atomic base OS and is
+# preinstalled on CI runners; override PODMAN to point elsewhere if needed.
 PODMAN ?= podman
 
 ##@ General
@@ -64,12 +64,8 @@ iso: output/bootiso/stableos.iso ## Build bootable ISO for installation
 
 ##@ Linting and Formatting
 
-.PHONY: pre-commit-install
-pre-commit-install: ## Install pre-commit hooks
-	@pre-commit install > /dev/null
-
 .PHONY: fmt
-fmt: pre-commit-install ## Run pre-commit hooks against all files
+fmt: ## Run git-hooks.nix pre-commit hooks against all files
 	pre-commit run --all-files
 
 .PHONY: lint-fish

@@ -1,0 +1,3 @@
+# Project-specific spelling exceptions for typos (https://github.com/crate-ci/typos).
+[default]
+extend-ignore-re = ["\\bmis-signed\\b"]
