@@ -11,7 +11,7 @@ rather than editing history.
 | [0002](0002-automated-updates.md) | Automated updates | Superseded by [0021](0021-automated-verified-nixos-updates.md) |
 | [0003](0003-verified-signed-updates.md) | Verified, signed updates | Superseded by [0021](0021-automated-verified-nixos-updates.md) |
 | [0004](0004-minimize-update-deltas.md) | Minimize update download deltas | Superseded by [0021](0021-automated-verified-nixos-updates.md) |
-| [0005](0005-single-build-toolchain.md) | Single build toolchain | Accepted |
+| [0005](0005-single-build-toolchain.md) | Single build toolchain | Superseded by [0020](0020-build-on-nixos-with-impermanence.md) |
 | [0006](0006-desktop-environment.md) | Use the COSMIC desktop environment | Accepted |
 | [0007](0007-layered-software-delivery.md) | Layered software delivery | Superseded by [0022](0022-nix-native-software-delivery.md) |
 | [0008](0008-declarative-user-state.md) | Declarative user state with chezmoi and Nix | Superseded by [0023](0023-declarative-user-state-home-manager.md) |

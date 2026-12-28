@@ -4,7 +4,7 @@
 - Date: 2026-12-27
 - Deciders: nateinaction
 - Guiding principles: [Immutability and Reliability](../ARCHITECTURE.md#1-immutability-and-reliability), [Portability and Reproducibility](../ARCHITECTURE.md#2-portability-and-reproducibility), [One Way to Do Things](../ARCHITECTURE.md#7-one-way-to-do-things)
-- Supersedes: [ADR 0001](0001-immutable-operating-system.md), [ADR 0016](0016-nix-store-on-immutable-host.md)
+- Supersedes: [ADR 0001](0001-immutable-operating-system.md), [ADR 0005](0005-single-build-toolchain.md), [ADR 0016](0016-nix-store-on-immutable-host.md)
 
 ## Context and Problem Statement
 
