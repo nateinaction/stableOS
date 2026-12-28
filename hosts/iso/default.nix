@@ -108,7 +108,10 @@ in
   ];
 
   networking = {
-    wireless.enable = lib.mkForce false;
+    # installation-cd-minimal enables user-controlled standalone wpa_supplicant,
+    # which conflicts with NetworkManager. Disable userControlled instead of
+    # networking.wireless.enable so NetworkManager keeps D-Bus wpa_supplicant.
+    wireless.userControlled = lib.mkForce false;
     networkmanager.enable = true;
   };
 

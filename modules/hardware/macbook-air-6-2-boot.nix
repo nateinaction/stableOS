@@ -23,4 +23,8 @@
     # write errors.
     kernelParams = [ "usbcore.quirks=05ac:8406:k" ];
   };
+
+  # Broadcom's proprietary wl driver rejects scan MAC randomization with
+  # ENFILE (failure 23), breaking NetworkManager scanning.
+  networking.networkmanager.wifi.scanRandMacAddress = false;
 }
