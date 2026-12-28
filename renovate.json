@@ -2,7 +2,6 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:recommended",
-    "docker:pinDigests",
     "helpers:pinGitHubActionDigests",
     ":semanticCommits"
   ],
@@ -20,19 +19,11 @@
     "semanticCommitType": "fix",
     "semanticCommitScope": "deps"
   },
-  "dockerfile": {
-    "managerFilePatterns": ["/(^|/)Containerfile$/"]
-  },
   "packageRules": [
     {
       "description": "Major updates wait for a human",
       "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
       "automerge": true
-    },
-    {
-      "description": "Only track Fedora releases that have reached GA; bump this cap when the next Fedora version is released (GAs ~April/Oct).",
-      "matchPackageNames": ["quay.io/fedora-ostree-desktops/cosmic-atomic"],
-      "allowedVersions": "<=44"
     }
   ]
 }

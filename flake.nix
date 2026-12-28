@@ -1,5 +1,5 @@
 {
-  description = "stableOS development environment and checks";
+  description = "stableOS: declarative NixOS desktop OS with COSMIC and impermanence";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -7,10 +7,19 @@
       url = "github:cachix/git-hooks.nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    impermanence = {
+      url = "github:nix-community/impermanence";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    disko = {
+      url = "github:nix-community/disko";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    nix-flatpak.url = "github:gmodena/nix-flatpak";
   };
 
   outputs =
-    {
+    inputs@{
       nixpkgs,
       git-hooks,
       ...
@@ -22,6 +31,19 @@
         "aarch64-darwin"
       ];
       forAll = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+
+      mkHost =
+        {
+          system ? "x86_64-linux",
+          module,
+        }:
+        nixpkgs.lib.nixosSystem {
+          inherit system;
+          specialArgs = {
+            inherit inputs;
+          };
+          modules = [ module ];
+        };
 
       # One definition: the dev shell installs these as git hooks, and
       # `checks.pre-commit` runs the same set in CI. `withGit` adds the
@@ -68,25 +90,15 @@
             nixfmt.enable = true;
             statix.enable = true;
             deadnix.enable = true;
+            ruff.enable = true;
+            ruff-format.enable = true;
             typos.enable = true;
             taplo.enable = true;
-            lint-containerfile = {
-              enable = true;
-              name = "lint Containerfile";
-              entry = "${pkgs.hadolint}/bin/hadolint --failure-threshold warning";
-              types = [ "dockerfile" ];
-            };
             rumdl = {
               enable = true;
               name = "rumdl";
               entry = "${pkgs.rumdl}/bin/rumdl check --no-cache";
               types = [ "markdown" ];
-            };
-            lint-fish = {
-              enable = true;
-              name = "check fish config syntax";
-              entry = "${pkgs.fish}/bin/fish --no-execute";
-              files = "\\.fish$";
             };
           };
           gitOnly = {
@@ -112,9 +124,54 @@
         };
     in
     {
-      checks = forAll (pkgs: {
-        pre-commit = hooksFor pkgs { withGit = false; };
-      });
+      nixosModules = {
+        default = ./modules;
+        macbook-air-6-2 = ./modules/hardware/macbook-air-6-2.nix;
+      };
+
+      nixosConfigurations = {
+        macbook-air = mkHost {
+          module = ./hosts/macbook-air;
+        };
+        desktop = mkHost {
+          module = ./hosts/desktop;
+        };
+        iso = mkHost {
+          module = ./hosts/iso;
+        };
+      };
+
+      formatter = forAll (
+        pkgs:
+        pkgs.writeShellApplication {
+          name = "stableos-fmt";
+          runtimeInputs = [
+            pkgs.findutils
+            pkgs.nixfmt
+            pkgs.ruff
+          ];
+          text = ''
+            find . \
+              \( -path ./.git -o -path ./.direnv \) -prune -o \
+              -type f -name '*.nix' -print0 | xargs -0 -r nixfmt
+            find . \
+              \( -path ./.git -o -path ./.direnv \) -prune -o \
+              -type f -name '*.py' -print0 | xargs -0 -r ruff format
+          '';
+        }
+      );
+
+      checks = forAll (
+        pkgs:
+        {
+          pre-commit = hooksFor pkgs { withGit = false; };
+        }
+        // nixpkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
+          vm-impermanence = import ./tests/stableos-vm.nix {
+            inherit inputs pkgs;
+          };
+        }
+      );
 
       devShells = forAll (
         pkgs:
@@ -124,16 +181,12 @@
         {
           # Single manifest for the dev/lint/test toolchain shared by local
           # workflows (via direnv + .envrc) and CI (via `nix develop -c ...`).
-          # podman is intentionally omitted: it ships in the Fedora Atomic base OS
-          # and is preinstalled on CI runners, which run privileged/rootful builds.
           default = pkgs.mkShell {
             packages = hooks.enabledPackages ++ [
               pkgs.cocogitto
-              pkgs.container-structure-test
-              pkgs.fish
               pkgs.gitleaks
-              pkgs.gnumake
-              pkgs.hadolint
+              pkgs.nixfmt
+              pkgs.ruff
               pkgs.rumdl
             ];
             # CI runs the checks itself; don't write hooks into its checkout.

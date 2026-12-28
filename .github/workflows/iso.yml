@@ -1,16 +1,9 @@
 name: Build installer ISO
 
-# The ISO build is slow and only needed occasionally, so it runs on demand
-# instead of on every push. It builds from an image already published to GHCR
-# by the "Build and publish stableOS" workflow -- pick the tag to build from
-# (defaults to :latest).
+# The installer ISO is only needed for fresh installs, so build it on demand
+# from the NixOS flake rather than on every push.
 on:
   workflow_dispatch:
-    inputs:
-      tag:
-        description: "GHCR image tag to build the ISO from"
-        required: true
-        default: latest
 
 permissions:
   contents: read
@@ -21,47 +14,22 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
-      packages: read
-
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
-      # We need lots of disk space for the ISO, so clear the GitHub Actions
-      # runner cache to free up space.
-      # Based on https://github.com/orgs/community/discussions/25678
+      # Free disk space on the runner before realizing the NixOS ISO closure.
       - name: Clear GitHub Actions runner cache
         run: rm -rf /opt/hostedtoolcache
 
-      # Build the installer ISO by running bootc-image-builder directly instead
-      # of osbuild/bootc-image-builder-action -- the action's latest release
-      # (v0.0.2) is pinned to the deprecated Node 20, and this mirrors the
-      # Makefile's `make iso` so local and CI stay in sync. bib runs rootful and
-      # reads the image from /var/lib/containers/storage, so log root in and pull
-      # the published copy first. --rootfs is required because the COSMIC base
-      # declares no default root filesystem.
-      - name: Build ISO
-        env:
-          TAG: ${{ github.event.inputs.tag }}
-          ACTOR: ${{ github.actor }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32
+
+      - name: Build NixOS installer ISO
         run: |
-          IMAGE="ghcr.io/nateinaction/stableos:${TAG}"
-          echo "$GITHUB_TOKEN" | sudo podman login ghcr.io -u "$ACTOR" --password-stdin
-          sudo podman pull "$IMAGE"
+          nix build --print-build-logs .#nixosConfigurations.iso.config.system.build.isoImage
           mkdir -p output
-          sudo podman run --rm --privileged \
-            --security-opt label=type:unconfined_t \
-            --volume /var/lib/containers/storage:/var/lib/containers/storage \
-            --volume ./output:/output \
-            --volume ./config.toml:/config.toml:ro \
-            quay.io/centos-bootc/bootc-image-builder:latest \
-            build \
-            --type iso \
-            --rootfs btrfs \
-            --local "$IMAGE"
-          sudo chown -R "$USER" output
+          cp result/iso/*.iso output/
 
       - name: Upload Artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
