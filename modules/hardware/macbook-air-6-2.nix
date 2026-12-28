@@ -37,14 +37,11 @@ in
     allowedInsecurePackages = [ "broadcom-sta" ];
   };
 
-  hardware = {
-    cpu.intel.updateMicrocode = true;
-    # Intel Haswell-ULT (8086:0a26) uses the i965 VA-API driver for hardware
-    # video decode.
-    graphics.extraPackages = [
-      pkgs.intel-vaapi-driver
-    ];
-  };
+  # Intel Haswell-ULT (8086:0a26) uses the i965 VA-API driver for hardware
+  # video decode.
+  hardware.graphics.extraPackages = [
+    pkgs.intel-vaapi-driver
+  ];
 
   services = {
     mbpfan.enable = true;

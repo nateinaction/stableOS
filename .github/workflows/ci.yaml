@@ -38,7 +38,7 @@ jobs:
           nix develop -c gitleaks git --redact --log-opts="$range"
       - run: nix build --print-build-logs .#checks.x86_64-linux.pre-commit
 
-  eval:
+  check:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -62,7 +62,7 @@ jobs:
       - name: Validate Renovate config
         run: nix shell --inputs-from . nixpkgs#renovate -c renovate-config-validator --strict
 
-  vm-test:
+  build:
     runs-on: ubuntu-latest
     needs: lint
     timeout-minutes: 45
@@ -83,7 +83,7 @@ jobs:
         run: nix build --print-build-logs .#checks.x86_64-linux.vm-impermanence
 
   release:
-    needs: [lint, eval, vm-test]
+    needs: [lint, check, build]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15

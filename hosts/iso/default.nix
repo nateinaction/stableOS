@@ -22,13 +22,13 @@ let
 
       host="''${1:-}"
       if [ -z "$host" ]; then
-        echo "Usage: stableos-install <host> [flake-ref] [user]" >&2
+        echo "Usage: stableos-install <host> [flake-ref]" >&2
         echo "Example: stableos-install macbook-air github:nateinaction/stableOS" >&2
         exit 1
       fi
       flake="''${2:-github:nateinaction/stableOS}"
 
-      user="''${3:-$(nix eval --raw "$flake#nixosConfigurations.$host.config.stableos.user.name")}"
+      user="$(nix eval --raw "$flake#nixosConfigurations.$host.config.stableos.user.name")"
       persist_path="$(nix eval --raw "$flake#nixosConfigurations.$host.config.stableos.impermanence.persistPath")"
       disk_device="$(nix eval --raw "$flake#nixosConfigurations.$host.config.stableos.disk.device")"
 
@@ -54,14 +54,30 @@ let
       mkdir -p "$pw_dir"
       chmod 700 "$pw_dir"
 
-      echo "Create initial password hash for user '$user' on $pw_file:"
-      hash=""
-      while [ -z "$hash" ]; do
-        hash="$(mkpasswd -m yescrypt)"
-        if [ -z "$hash" ]; then
-          echo "Password hash was empty; please try again." >&2
+      echo "Create initial login password for user '$user' on $pw_file:"
+      pw1=""
+      pw2=""
+      while true; do
+        read -r -s -p "Password: " pw1
+        echo ""
+        if [ -z "$pw1" ]; then
+          echo "Password cannot be empty; please try again." >&2
+          continue
         fi
+        read -r -s -p "Confirm password: " pw2
+        echo ""
+        if [ "$pw1" != "$pw2" ]; then
+          echo "Passwords do not match; please try again." >&2
+          continue
+        fi
+        break
       done
+      hash="$(printf '%s' "$pw1" | mkpasswd -m yescrypt --stdin)"
+      unset pw1 pw2
+      if [ -z "$hash" ]; then
+        echo "Failed to generate password hash." >&2
+        exit 1
+      fi
       printf '%s\n' "$hash" > "$pw_tmp"
       chmod 600 "$pw_tmp"
       mv -f "$pw_tmp" "$pw_file"

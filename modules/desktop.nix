@@ -53,8 +53,8 @@ in
     ];
 
     # Persist desktop and laptop service state across ephemeral root boots.
+    # /etc/cups is a NixOS-managed symlink; runtime printer state lives in /var/lib/cups.
     stableos.impermanence.extraDirectories = [
-      "/etc/cups"
       "/var/lib/AccountsService"
       "/var/lib/bluetooth"
       "/var/lib/colord"

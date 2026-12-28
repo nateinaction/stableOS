@@ -30,8 +30,11 @@ pkgs.testers.runNixOSTest {
         disk.enable = false;
         flatpak.enable = false;
         onepassword.enable = false;
+        updates.flake = "github:nateinaction/stableOS#vm-test";
         user.hashedPasswordFile = lib.mkForce null;
       };
+
+      services.openssh.enable = true;
 
       users.users.${config.stableos.user.name}.password = "test";
 
@@ -63,13 +66,17 @@ pkgs.testers.runNixOSTest {
     assert "uutils" in ls_version.lower(), f"Expected uutils ls, got: {ls_version}"
     machine.succeed("test -d /nix/tmp")
 
-    # Core services and staged auto-upgrade timer (ADR 0013, ADR 0021)
+    # Core services, OpenSSH host key persistence, and staged auto-upgrade timer
     machine.wait_for_unit("tailscaled.service")
+    machine.wait_for_unit("sshd.service")
+    machine.succeed("test -e /etc/ssh/sshd_config")
     machine.succeed("systemctl is-enabled nixos-upgrade.timer")
 
-    # Record machine-id and write both an ephemeral root file and persisted files
+    # Record machine-id + SSH host key and write both ephemeral and persisted files
     machine_id_before = machine.succeed("cat /etc/machine-id").strip()
     assert machine_id_before, "Expected non-empty /etc/machine-id"
+    ssh_host_key_before = machine.succeed("cat /persist/etc/ssh/ssh_host_ed25519_key.pub").strip()
+    assert ssh_host_key_before, "Expected persisted SSH ed25519 host key"
 
     machine.succeed("echo drift > /etc/ephemeral-drift-test")
     machine.succeed("echo keep > /persist/keep-me-test")
@@ -80,6 +87,7 @@ pkgs.testers.runNixOSTest {
     machine.shutdown()
     machine.start()
     machine.wait_for_unit("multi-user.target")
+    machine.wait_for_unit("sshd.service")
 
     machine.fail("test -e /etc/ephemeral-drift-test")
     assert machine.succeed("cat /persist/keep-me-test").strip() == "keep"
@@ -88,6 +96,10 @@ pkgs.testers.runNixOSTest {
     machine_id_after = machine.succeed("cat /etc/machine-id").strip()
     assert machine_id_before == machine_id_after, (
         f"machine-id changed across reboot: {machine_id_before} != {machine_id_after}"
+    )
+    ssh_host_key_after = machine.succeed("cat /persist/etc/ssh/ssh_host_ed25519_key.pub").strip()
+    assert ssh_host_key_before == ssh_host_key_after, (
+        f"SSH host key changed across reboot: {ssh_host_key_before} != {ssh_host_key_after}"
     )
   '';
 }

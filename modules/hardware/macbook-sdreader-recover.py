@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 r"""Suspend/resume helper for the Apple Internal SD Card Reader (05ac:8406).
 
 On MacBookAir6,2, Apple's SSDT3 (\_SB.PCI0.XHC1) skips warm-resetting USB 3.0

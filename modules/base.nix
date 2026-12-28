@@ -183,7 +183,13 @@ in
       };
     };
 
-    hardware.enableRedistributableFirmware = lib.mkDefault true;
+    hardware = {
+      enableRedistributableFirmware = lib.mkDefault true;
+      cpu = {
+        intel.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
+        amd.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
+      };
+    };
 
     system.stateVersion = lib.mkDefault "26.11";
   };
