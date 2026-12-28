@@ -1,13 +1,14 @@
 # AGENTS.md
 
-stableOS is a custom declarative NixOS desktop OS featuring the COSMIC desktop and impermanence (ephemeral `tmpfs` root with an explicit `/persist` allowlist), defined as a Nix flake in this repository.
+stableOS is a custom declarative NixOS operating system featuring layered base/role/hardware modules (`base`, `desktop` with COSMIC, `server`, and reusable hardware modules) and impermanence (ephemeral `tmpfs` root with an explicit `/persist` allowlist), defined as a Nix flake in this repository.
 The dev, lint, and test toolchain is declared in `flake.nix` (`git-hooks.nix` + `checks.pre-commit` + `checks.x86_64-linux.vm-impermanence`) and shared between local shells and CI.
 
 ## Commands
 
 - `nix flake check`: run lint/static checks (`pre-commit`) and, on `x86_64-linux`, the `vm-impermanence` QEMU NixOS test.
-- `nix fmt`: format all `.nix` files with `nixfmt`.
-- `nix eval --raw .#nixosConfigurations.<host>.config.system.build.toplevel.drvPath`: evaluate a host configuration (`macbook-air`, `desktop`) on any platform (including macOS).
+- `nix flake check --no-build --all-systems`: validate flake schema and evaluate outputs across all declared systems.
+- `nix fmt`: format all `.nix` files (`nixfmt`) and `.py` files (`ruff format`).
+- `nix eval --raw .#nixosConfigurations.<host>.config.system.build.toplevel.drvPath`: evaluate a host configuration (`macbook-air`, `desktop`, `server`) on any platform (including macOS).
 - `nix build .#nixosConfigurations.iso.config.system.build.isoImage`: build the custom NixOS installer ISO (`x86_64-linux`).
 - `nixos-rebuild boot --flake .#<host>`: stage a new NixOS generation on a target Linux host.
 
@@ -18,7 +19,8 @@ The dev, lint, and test toolchain is declared in `flake.nix` (`git-hooks.nix` + 
 - **Conventional commits and PR titles:** commit messages and PR titles are verified with `cog` (via the `commit-msg` hook and `.github/workflows/pr-title.yaml`), and `main` is guarded by `no-commit-to-branch`.
 - **ADR required for new system packages or architectural changes:** adding a system-wide package or service to `modules/` requires an ADR in `docs/adrs/`.
 - **Scoped unfree/insecure allowlists:** never set global `nixpkgs.config.allowUnfree = true` or overwrite `allowUnfreePredicate` inside individual modules. Append package names to `stableos.nixpkgs.allowedUnfreePackages` or `stableos.nixpkgs.allowedInsecurePackages` (merged in `modules/base.nix`).
-- **Impermanence persistence rules:** `/` is an ephemeral `tmpfs` wiped on every boot. Any new stateful system service under `/var/lib` or `/etc` must be explicitly added to `modules/impermanence.nix` (or `stableos.impermanence.extraDirectories` / `extraFiles`), and `/persist` + `/var/log` must keep `neededForBoot = true`.
+- **Impermanence persistence rules:** `/` is an ephemeral `tmpfs` wiped on every boot. Any stateful system service under `/var/lib` or `/etc` must declare its persistent directories in `modules/impermanence.nix` or via `stableos.impermanence.extraDirectories` / `extraFiles` inside the owning module, and `/persist` + `/var/log` must keep `neededForBoot = true`.
+- **Layered modules stay generic:** personal username, locale, timezone, and hardware disk IDs belong in `hosts/<machine>/` (or an external downstream flake), never hardcoded in `modules/` or `hosts/iso/`.
 - **Installer ISO stays under `nixosConfigurations.iso`:** do not move the ISO into `packages.x86_64-linux`, or `nix flake check` will build the full squashfs image on every PR.
 
 ## Further reading

@@ -40,5 +40,9 @@ in
       # Allow per-user Flatpaks outside the system manifest without pruning them.
       uninstallUnmanaged = false;
     };
+
+    stableos.impermanence.extraDirectories = [
+      "/var/lib/flatpak"
+    ];
   };
 }

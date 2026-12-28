@@ -7,37 +7,30 @@
 let
   cfg = config.stableos.disk;
 
+  btrfsMountOptions = [
+    "compress=zstd"
+    "noatime"
+  ];
+
   btrfsContent = {
     type = "btrfs";
     extraArgs = [ "-f" ];
     subvolumes = {
       "@nix" = {
         mountpoint = "/nix";
-        mountOptions = [
-          "compress=zstd"
-          "noatime"
-        ];
+        mountOptions = btrfsMountOptions;
       };
       "@persist" = {
         mountpoint = config.stableos.impermanence.persistPath;
-        mountOptions = [
-          "compress=zstd"
-          "noatime"
-        ];
+        mountOptions = btrfsMountOptions;
       };
       "@home" = {
         mountpoint = "/home";
-        mountOptions = [
-          "compress=zstd"
-          "noatime"
-        ];
+        mountOptions = btrfsMountOptions;
       };
       "@log" = {
         mountpoint = "/var/log";
-        mountOptions = [
-          "compress=zstd"
-          "noatime"
-        ];
+        mountOptions = btrfsMountOptions;
       };
     };
   };
@@ -57,7 +50,7 @@ in
     device = lib.mkOption {
       type = lib.types.str;
       default = "/dev/nvme0n1";
-      description = "Target block device for the disko partition layout.";
+      description = "Target block device for the disko partition layout (prefer /dev/disk/by-id/... on real hardware).";
     };
 
     enableLuks = lib.mkOption {
@@ -92,7 +85,7 @@ in
           type = "gpt";
           partitions = {
             ESP = {
-              size = "512M";
+              size = "1G";
               type = "EF00";
               content = {
                 type = "filesystem";

@@ -17,7 +17,7 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    # Ref: ADR 0006 (COSMIC desktop), ADR 0020 (NixOS base)
+    # Ref: ADR 0006 (COSMIC desktop), ADR 0017 (Alacritty), ADR 0020 (NixOS base)
     services = {
       desktopManager.cosmic.enable = true;
       displayManager.cosmic-greeter.enable = true;
@@ -44,11 +44,26 @@ in
       graphics.enable = true;
     };
 
-    fonts = {
-      enableDefaultPackages = true;
-      packages = [
-        pkgs.nerd-fonts.jetbrains-mono
-      ];
-    };
+    # Personal Nerd Fonts are managed by Home Manager (ADR 0023); keep the OS
+    # layer limited to default system font coverage.
+    fonts.enableDefaultPackages = true;
+
+    environment.systemPackages = [
+      pkgs.alacritty
+    ];
+
+    # Persist desktop and laptop service state across ephemeral root boots.
+    stableos.impermanence.extraDirectories = [
+      "/etc/cups"
+      "/var/lib/AccountsService"
+      "/var/lib/bluetooth"
+      "/var/lib/colord"
+      "/var/lib/cups"
+      "/var/lib/fwupd"
+      "/var/lib/power-profiles-daemon"
+      "/var/lib/systemd/backlight"
+      "/var/lib/systemd/rfkill"
+      "/var/lib/upower"
+    ];
   };
 }

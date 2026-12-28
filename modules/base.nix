@@ -11,7 +11,7 @@ in
   options.stableos = {
     timeZone = lib.mkOption {
       type = lib.types.str;
-      default = "America/Chicago";
+      default = "UTC";
       description = "System time zone.";
     };
 
@@ -38,7 +38,7 @@ in
     user = {
       name = lib.mkOption {
         type = lib.types.str;
-        default = "nate";
+        default = "user";
         description = "Primary non-root user account.";
       };
 
@@ -91,6 +91,19 @@ in
       };
     };
 
+    # Keep Nix build trees off the ephemeral tmpfs root so compiling
+    # out-of-tree kernel modules or large derivations does not hit ENOSPC.
+    systemd = {
+      tmpfiles.rules = [
+        "d /nix/tmp 0755 root root 7d"
+      ];
+      services.nix-daemon.environment.TMPDIR = "/nix/tmp";
+    };
+
+    # Compressed in-RAM swap avoids OOM during flake evaluation and local builds
+    # on 8 GiB hosts without requiring a dedicated swap partition.
+    zramSwap.enable = lib.mkDefault true;
+
     boot = {
       loader = {
         systemd-boot = {
@@ -125,11 +138,10 @@ in
       git.enable = true;
     };
 
-    # Ref: ADR 0014 (helix), ADR 0017 (alacritty), ADR 0019 (uutils-coreutils)
+    # Ref: ADR 0014 (helix), ADR 0019 / ADR 0022 (uutils-coreutils-noprefix)
     environment = {
       systemPackages = [
         (lib.hiPrio pkgs.uutils-coreutils-noprefix)
-        pkgs.alacritty
         pkgs.curl
         pkgs.helix
         pkgs.pciutils
@@ -141,6 +153,7 @@ in
     # Keep user definitions declarative when root is ephemeral so passwords
     # cannot silently disappear on reboot.
     users = {
+      defaultUserShell = pkgs.fish;
       mutableUsers = lib.mkDefault (!cfg.impermanence.enable);
       users.${cfg.user.name} = {
         isNormalUser = true;
@@ -161,6 +174,6 @@ in
 
     hardware.enableRedistributableFirmware = lib.mkDefault true;
 
-    system.stateVersion = lib.mkDefault "25.11";
+    system.stateVersion = lib.mkDefault "26.11";
   };
 }

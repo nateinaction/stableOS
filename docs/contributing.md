@@ -24,15 +24,17 @@ nix flake check
 - On macOS (`aarch64-darwin`), this runs `checks.aarch64-darwin.pre-commit` (`nixfmt`, `statix`, `deadnix`, `ruff`, `rumdl`, `typos`, `actionlint`, `zizmor`, etc.).
 - On Linux (`x86_64-linux`), this also runs `checks.x86_64-linux.vm-impermanence` (the QEMU `nixosTest` suite verifying boot, core tools, `tailscaled`, `nixos-upgrade.timer`, and ephemeral `/` vs. `/persist` across a reboot).
 
-Evaluate every NixOS configuration from any platform (including macOS):
+Validate flake schema and evaluate every NixOS configuration from any platform (including macOS):
 
 ```bash
+nix flake check --no-build --all-systems
 nix eval --raw .#nixosConfigurations.macbook-air.config.system.build.toplevel.drvPath
 nix eval --raw .#nixosConfigurations.desktop.config.system.build.toplevel.drvPath
+nix eval --raw .#nixosConfigurations.server.config.system.build.toplevel.drvPath
 nix eval --raw .#nixosConfigurations.iso.config.system.build.isoImage.drvPath
 ```
 
-Format Nix files in place:
+Format `.nix` (`nixfmt`) and `.py` (`ruff format`) files in place:
 
 ```bash
 nix fmt
@@ -48,7 +50,7 @@ nix shell --inputs-from . nixpkgs#renovate -c renovate-config-validator --strict
 
 - **Flake check does not see a new file:** Nix flakes only evaluate git-tracked files. Stage the file with `git add` and re-run `nix flake check`.
 - **Conflicting `allowUnfreePredicate` errors:** do not set `nixpkgs.config.allowUnfreePredicate` directly in a module. Append package names to `stableos.nixpkgs.allowedUnfreePackages` or `stableos.nixpkgs.allowedInsecurePackages`.
-- **Service loses state on reboot:** `/` is an ephemeral `tmpfs`. Add the service's state directory to `modules/impermanence.nix` (or `stableos.impermanence.extraDirectories` in a host config).
+- **Service loses state on reboot:** `/` is an ephemeral `tmpfs`. Add the service's state directory to `modules/impermanence.nix` or via `stableos.impermanence.extraDirectories` in the owning module or host config.
 - **Workflow lint failures:** `actionlint` and `zizmor --offline` run inside `nix flake check`; pass PR/step outputs through `env:` instead of interpolating `${{ }}` inside `run:`.
 
 ## Commits, PRs, and ADRs

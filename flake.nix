@@ -125,7 +125,10 @@
     in
     {
       nixosModules = {
-        default = ./modules;
+        default = ./modules/profiles/desktop.nix;
+        base = ./modules/profiles/base.nix;
+        desktop = ./modules/profiles/desktop.nix;
+        server = ./modules/profiles/server.nix;
         macbook-air-6-2 = ./modules/hardware/macbook-air-6-2.nix;
       };
 
@@ -135,6 +138,9 @@
         };
         desktop = mkHost {
           module = ./hosts/desktop;
+        };
+        server = mkHost {
+          module = ./hosts/server;
         };
         iso = mkHost {
           module = ./hosts/iso;

@@ -1,6 +1,6 @@
 {
   imports = [
-    ../../modules
+    ../../modules/profiles/desktop.nix
   ];
 
   networking.hostName = "desktop";
