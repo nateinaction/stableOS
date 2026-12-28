@@ -50,6 +50,10 @@ in
 
     environment.systemPackages = [
       pkgs.alacritty
+      # Wayland CLI clipboard parity (wl-copy/wl-paste) for Helix and CLI tools
+      # like gh; kept in the desktop layer rather than headless base/dotfiles.
+      # Prefer the Rust implementation over C wl-clipboard (Principle 3).
+      pkgs.wl-clipboard-rs
     ];
 
     # Persist desktop and laptop service state across ephemeral root boots.
