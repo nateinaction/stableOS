@@ -162,6 +162,9 @@ in
       direnv = {
         enable = true;
         nix-direnv.enable = true;
+        # Nix devShell evaluation regularly exceeds direnv's 5s default; disable
+        # the "taking a while to execute" warning (0s disables it in direnv.toml).
+        settings.global.warn_timeout = lib.mkDefault "0s";
       };
       git.enable = true;
     };

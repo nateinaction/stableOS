@@ -62,6 +62,7 @@ pkgs.testers.runNixOSTest {
     machine.succeed("fish --version")
     machine.succeed("hx --version")
     machine.succeed("direnv --version")
+    assert "warn_timeout 0s" in machine.succeed("direnv status")
     ls_version = machine.succeed("ls --version")
     assert "uutils" in ls_version.lower(), f"Expected uutils ls, got: {ls_version}"
     machine.succeed("test -d /nix/tmp")
