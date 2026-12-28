@@ -2,31 +2,30 @@
 
 ## Overview
 
-stableOS is a personal daily-driver operating system built with **bootc** (bootable container) on Fedora Atomic, featuring the COSMIC desktop. This document captures the guiding principles that shape architecture and design decisions. These principles are mutable and can evolve; for immutable records of *specific decisions and their rationale*, see [`docs/adrs/`](adrs/).
+stableOS is a personal daily-driver operating system built as a declarative **NixOS** flake with **impermanence**, featuring the COSMIC desktop and layered base/role/hardware modules. This document captures the guiding principles that shape architecture and design decisions. These principles are mutable and can evolve; for immutable records of *specific decisions and their rationale*, see [`docs/adrs/`](adrs/).
 
 ## Guiding Principles
 
-These are principle-level statements. They describe *what* stableOS values and *why*, not the specific mechanisms that implement them — those belong in ADRs (see [`docs/adrs/`](adrs/)).
+These are principle-level statements. They describe *what* stableOS values and *why*, not the specific mechanisms that implement them (those belong in ADRs; see [`docs/adrs/`](adrs/)).
 
 Every guiding principle should have at least one related ADR that records a concrete decision applying it. A principle with no supporting ADR is aspirational rather than established, and should be treated as a candidate for either grounding in a real decision or removal.
 
 ### 1. Immutability and Reliability
 
-The root filesystem is read-only; all OS state is defined declaratively. This ensures:
+The system store is read-only, the root filesystem is ephemeral across reboots, and all OS state is defined declaratively. This ensures:
 
-- **No configuration drift** — the running system matches the committed definition exactly.
-- **Atomic upgrades** — an upgrade stages a complete new version for the next boot; a bad upgrade never leaves the machine unbootable.
-- **One-command rollback** — reverting to the prior deployment recovers from a bad upgrade.
-- **Auditability** — system configuration lives in version control, not accumulated in machine-local state.
+- **No configuration drift:** the running system matches the committed definition, and unlisted writes to the root filesystem vanish on reboot while explicitly allowlisted persistent state survives.
+- **Atomic upgrades:** an upgrade stages a complete new version for the next boot; a bad upgrade never leaves the machine unbootable.
+- **One-command rollback:** reverting to the prior deployment recovers from a bad upgrade immediately.
+- **Auditability:** system configuration lives in version control, not accumulated in machine-local state.
 
 ### 2. Portability and Reproducibility
 
 The declaration is the configuration. Installing stableOS on new hardware reproduces the same known-good state automatically:
 
-- All system-level customization happens at **build time**.
-- Per-machine and per-user state is layered on top declaratively (writable machine-local state and per-user state persist across upgrades).
-- **No local package layering** — every machine boots from the same known-good definition to avoid per-machine drift.
-- The OS and its versions can be distributed and versioned through standard tooling.
+- All system-level customization, disk partitioning, and persistent-state boundaries are declared in version control.
+- Shared base, role, and hardware layers compose cleanly so each machine is a thin variant rather than a divergent snowflake.
+- Per-user state is layered on top declaratively so every machine starts from the same known-good OS base.
 
 ### 3. Prefer Memory-Safe Tooling
 
@@ -38,49 +37,45 @@ When choosing software for the OS, prefer tools and libraries built on memory-sa
 
 Software is delivered in tiers, each with appropriate constraints and distribution mechanisms:
 
-1. **System services** — daemons, core OS infrastructure, things that need root or deep system integration.
-2. **Sandboxed software** — user-facing programs, prioritized for security isolation and ease of update.
-3. **Developer environments** — per-project toolchains, kept separate from the system image.
+1. **System modules:** daemons, kernel drivers, desktop environment, and privileged integrations.
+2. **Sandboxed GUI software:** high-exposure GUI programs (such as web browsers) that benefit from desktop portal isolation.
+3. **User and developer environments:** cross-platform user tools and per-project toolchains kept separate from the OS definition.
 
-Adding a system-wide utility to the image must be accompanied by an ADR recording the decision and its rationale.
+Adding a system-wide package or service to the OS modules must be accompanied by an ADR recording the decision and its rationale.
 
 ### 5. Verified, Signed Updates
 
-All published releases must be cryptographically signed and verification must be automatic and enforced:
+All installed binaries and fetched artifacts must be cryptographically verified before entering the system:
 
-- Releases are signed with a project key.
-- Systems enforce signature verification so unsigned or mis-signed updates are rejected.
-- This is particularly important in an immutable OS where an update misbehavior cannot be locally patched.
+- Binary packages are verified automatically against trusted cryptographic signatures.
+- External or unfree downloads are verified against content hashes pinned in version control.
+- Hosts only pull CI-verified commits from the main branch.
 
 ### 6. Continuous, Automated Updates
 
 The OS should pull new versions automatically and stage them for the next reboot, keeping the system current with minimal user friction:
 
-- A scheduled timer regularly checks for and stages new versions.
-- Users can disable this if needed, but it is the default to ensure timely security updates.
-- Atomic rollback provides an escape hatch if an update misbehaves.
+- Automated dependency updates propose pinned updates on a schedule and merge only after passing CI.
+- A scheduled timer regularly stages new versions for the next reboot without disrupting active sessions.
+- Users can disable this if needed, but it is the default to ensure timely security updates, with atomic rollback as the escape hatch.
 
 ### 7. One Way to Do Things
 
-Provide a single, canonical way to accomplish any given task. Do not ship two things that perform the same function — pick one and commit to it. A single well-supported path is easier to document, secure, and maintain. Redundant options create decision fatigue, drift, and duplicated maintenance for no real benefit.
+Provide a single, canonical way to accomplish any given task. Do not ship two things that perform the same function: pick one and commit to it. A single well-supported path is easier to document, secure, and maintain. Redundant options create decision fatigue, drift, and duplicated maintenance for no real benefit.
 
 ### 8. User State Is Declared by Users, Not the Build
 
-The build defines the OS, not the person using it. User state — dotfiles, application settings, personal configuration — must not be baked into the system image. Instead, users are given tools to **declare their own state** and reproduce it on top of any stableOS install:
+The OS defines the system, not the person using it. Personal dotfiles, user-scoped applications, and work-specific configuration live outside the OS definition so users can reproduce their environment across machines and operating systems:
 
-- The build stays generic and identical for everyone; personalization lives outside it.
-- User state is expressed declaratively so it can be version-controlled, audited, and reapplied on a fresh machine.
-- Separating user state from the system image keeps upgrades clean and avoids coupling a person's preferences to the OS release cycle.
+- The OS modules stay generic and focused on hardware, services, and shared defaults.
+- User state is expressed declaratively in a separate repository so it can be version-controlled, audited, and reapplied on any machine.
+- Separating user state from the OS keeps upgrades clean and avoids coupling personal preferences to the OS release cycle.
 
 ### 9. Prefer Responsive, Low-Overhead Tooling
 
-When choosing software for the OS, prefer the option that is faster and
-lighter, all else being roughly equal. This is a strong tiebreaker, not an
-absolute rule; correctness, safety, and features may still override it.
+When choosing software for the OS, prefer the option that is faster and lighter, all else being roughly equal. This is a strong tiebreaker, not an absolute rule; correctness, safety, and features may still override it.
 
-**Rationale:** Overhead compounds across a system that is always running, so
-a lighter default keeps the whole machine snappier and leaves more headroom
-for everything else sharing it.
+**Rationale:** Overhead compounds across a system that is always running, so a lighter default keeps the whole machine snappier and leaves more headroom for everything else sharing it.
 
 ## Decision-Making Workflow
 
