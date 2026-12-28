@@ -10,10 +10,7 @@ stableOS is built on `quay.io/fedora-ostree-desktops/cosmic-atomic:44`, providin
 
 ### Development environment
 
-The build, lint, and test toolchain (make, hadolint, container-structure-test,
-fish, pre-commit) is defined once in [`flake.nix`](../flake.nix) — the same manifest
-CI uses, so local and CI stay in lockstep. You need [Nix](https://nixos.org)
-(with flakes) and [direnv](https://direnv.net); both ship in stableOS itself.
+The build, lint, and test toolchain (`make`, `hadolint`, `container-structure-test`, `fish`, `rumdl`, `pre-commit`, and git hooks) is defined once in [`flake.nix`](flake.nix), the same manifest CI uses, so local and CI stay in lockstep. You need [Nix](https://nixos.org) (with flakes) and [direnv](https://direnv.net); both ship in stableOS itself.
 
 Enter the dev shell one of two ways:
 
@@ -22,15 +19,20 @@ direnv allow      # auto-loads the shell on cd (via .envrc), or:
 nix develop       # enter it manually
 ```
 
-`podman` is not part of the flake — it ships in the Fedora Atomic base OS and is
-preinstalled on CI runners. Override `PODMAN` if yours lives elsewhere.
+`podman` is not part of the flake: it ships in the Fedora Atomic base OS and is preinstalled on CI runners. Override `PODMAN` if yours lives elsewhere.
 
 ### Build
 
-Build the image with podman:
+Build and test the image with podman:
 
 ```bash
 make
+```
+
+Run the flake lint and static checks:
+
+```bash
+nix flake check
 ```
 
 To create a bootable ISO for installing stableOS on a new machine:
@@ -45,27 +47,20 @@ The ISO will be written to `output/bootiso/stableos.iso`.
 
 stableOS includes a curated set of applications and tools baked into the image:
 
-- **Tailscale** — Secure networking daemon (run `sudo tailscale up` after first boot to configure).
-- **chezmoi** — Dotfile manager for reproducible, versioned user configuration.
-- **Alacritty** — Fast, GPU-accelerated terminal emulator (launch from the app grid or run `alacritty`).
-- **1Password** — Password manager + browser extension (installed via the official 1Password RPM repo).
-- **Nix + direnv** — Multi-user Nix package manager for per-project development environments (see [Nix development environments](#nix-development-environments)).
-- **Flathub** — Preconfigured on first boot for easy Flatpak app installation via COSMIC Store.
+- **Tailscale:** Secure networking daemon (run `sudo tailscale up` after first boot to configure).
+- **chezmoi:** Dotfile manager for reproducible, versioned user configuration.
+- **Alacritty:** Fast, GPU-accelerated terminal emulator (launch from the app grid or run `alacritty`).
+- **1Password:** Password manager + browser extension (installed via the official 1Password RPM repo).
+- **Nix + direnv:** Multi-user Nix package manager for per-project development environments (see [Nix development environments](#nix-development-environments)).
+- **Flathub:** Preconfigured on first boot for easy Flatpak app installation via COSMIC Store.
 
 ### Nix development environments
 
-stableOS ships a multi-user [Nix](https://nixos.org) so you can spin up reproducible,
-per-project toolchains (Go, Rust, etc.) with `nix develop` — no image rebuild required to
-add or change an environment.
+stableOS ships a multi-user [Nix](https://nixos.org) so you can spin up reproducible, per-project toolchains (Go, Rust, etc.) with `nix develop`, with no image rebuild required to add or change an environment.
 
-Because the immutable root can't host a writable `/nix`, the Nix store lives in `/var/nix`
-and is bind-mounted onto `/nix` at boot. `/var` is machine-local and **persists across image
-upgrades**, so downloaded toolchains stick around. Flakes and the modern `nix` CLI are
-enabled by default, and [direnv](https://direnv.net) + [nix-direnv](https://github.com/nix-community/nix-direnv)
-are wired into fish so a project `.envrc` auto-activates its environment on `cd`.
+Because the immutable root can't host a writable `/nix`, the Nix store lives in `/var/nix` and is bind-mounted onto `/nix` at boot. `/var` is machine-local and **persists across image upgrades**, so downloaded toolchains stick around. Flakes and the modern `nix` CLI are enabled by default, and [direnv](https://direnv.net) + [nix-direnv](https://github.com/nix-community/nix-direnv) are wired into fish so a project `.envrc` auto-activates its environment on `cd`.
 
-Keep the manifests in your **dotfiles repo** (or per-project), not in this image. A minimal
-Rust example:
+Keep the manifests in your **dotfiles repo** (or per-project), not in this image. A minimal Rust example:
 
 ```nix
 # flake.nix
@@ -82,19 +77,17 @@ Rust example:
 ```
 
 ```bash
-# .envrc  — then run `direnv allow` once
+# .envrc (then run `direnv allow` once)
 use flake
 ```
 
-Enter it manually with `nix develop`, or let direnv load it automatically when you `cd` into
-the project. Install user-wide tools with `nix profile install nixpkgs#<pkg>` (they land on
-`PATH` via `~/.nix-profile/bin`).
+Enter it manually with `nix develop`, or let direnv load it automatically when you `cd` into the project. Install user-wide tools with `nix profile install nixpkgs#<pkg>` (they land on `PATH` via `~/.nix-profile/bin`).
 
 ### Recommended Post-Install Apps
 
 Install these via Flatpak (COSMIC Store or `flatpak install`) after first boot:
 
-- **Firefox** — `flatpak install flathub org.mozilla.firefox` (web browser with great Flatpak integration)
+- **Firefox:** `flatpak install flathub org.mozilla.firefox` (web browser with great Flatpak integration)
 
 ### Post-Install Setup
 
@@ -192,32 +185,33 @@ sudo bootc rollback
 
 ## Verifying the Image
 
-Published images are signed with [cosign](https://github.com/sigstore/cosign) using the
-key in `cosign.pub`. Verify a pulled image against it:
+Published images are signed with [cosign](https://github.com/sigstore/cosign) using the key in `cosign.pub`. Verify a pulled image against it:
 
 ```bash
 cosign verify --key cosign.pub ghcr.io/nateinaction/stableos:latest
 ```
 
-Installed systems also enforce this automatically: `/etc/containers/policy.json` (baked
-into the image) requires a valid signature for `ghcr.io/nateinaction/stableos`, so
-`bootc upgrade` refuses any unsigned or mis-signed image.
+Installed systems also enforce this automatically: `/etc/containers/policy.json` (baked into the image) requires a valid signature for `ghcr.io/nateinaction/stableos`, so `bootc upgrade` refuses any unsigned or mis-signed image.
 
 ## Repository Structure
 
-- `Containerfile` — Container image definition
-- `flake.nix` / `.envrc` — Nix dev-shell manifest for the build/lint/test toolchain (shared by local and CI)
-- `Makefile` — Local build, lint, test, and ISO targets
-- `.github/workflows/build.yml` — Build, test, sign, and publish the image to GHCR
-- `.github/workflows/iso.yml` — On-demand installer ISO build from a published image
-- `config.toml` — Optional bootc-image-builder configuration
-- `container-structure-test.yaml` — Image acceptance tests
-- `cosign.pub` — Public key used to verify image signatures
-- `.pre-commit-config.yaml` — Formatting and lint hooks
-- `renovate.json` — Automated dependency updates
-- `files/` — Files copied into the image (systemd units, `/etc/skel` defaults, container signature policy, module configs)
-- `README.md` — This file
-- `.gitignore` — Git ignore rules
+- `Containerfile`: Container image definition
+- `flake.nix` / `flake.lock` / `.envrc`: Nix dev shell, git hooks (`git-hooks.nix`), and `checks.pre-commit`
+- `Makefile`: Local build, lint, test, and ISO targets
+- `.github/workflows/ci.yaml`: Lint, flake check, image build, structure tests, GHCR publish, signing, and release
+- `.github/workflows/pr-title.yaml`: Conventional PR title check
+- `.github/workflows/iso.yml`: On-demand installer ISO build from a published image
+- `.github/CODEOWNERS`: Default repository owners
+- `config.toml`: Optional bootc-image-builder configuration
+- `container-structure-test.yaml`: Image acceptance tests
+- `cosign.pub`: Public key used to verify image signatures
+- `_typos.toml`: Spelling exceptions for `typos`
+- `renovate.json`: Automated dependency updates
+- `.releaserc.json`: Semantic release configuration
+- `files/`: Files copied into the image (systemd units, `/etc/skel` defaults, container signature policy, SELinux policy, module configs)
+- `docs/`: Architecture principles ([`ARCHITECTURE.md`](docs/ARCHITECTURE.md)), ADRs ([`adrs/`](docs/adrs/README.md)), [`deployment.md`](docs/deployment.md), and [`contributing.md`](docs/contributing.md)
+- `AGENTS.md`: Agent-focused commands, conventions, and traps
+- `LICENSE`: MIT license
 
 ## Notes
 

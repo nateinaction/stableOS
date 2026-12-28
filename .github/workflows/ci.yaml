@@ -1,71 +1,94 @@
-name: Build and publish stableOS
+name: ci
 
 on:
-  push:
-    branches:
-      - main
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
-  packages: write
 
-# Serialize builds per ref so two runs can't race the mutable :latest tag.
+# Serialize runs on main so two publishes can't race the mutable :latest tag.
 # On main, cancel-in-progress is false so an in-flight publish (push + rechunk +
-# sign) always finishes -- otherwise concurrent runs can leave :latest pointing
+# sign) always finishes: otherwise concurrent runs can leave :latest pointing
 # at one build's digest while the signature covers another's. On PRs, cancel
 # superseded runs to save CI minutes since they never publish.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint:
     runs-on: ubuntu-latest
-
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0 # the secret scan walks the new commits
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32
+      # The staged-diff hook is skipped by --no-verify and web edits.
+      - name: Scan new commits for secrets
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          range="$BASE..$HEAD"
+          # gitleaks exits 0 on a range it can't resolve (initial push,
+          # force-push, or empty base), so scan full history then.
+          if ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            range="$HEAD"
+          fi
+          nix develop -c gitleaks git --redact --log-opts="$range"
+      - run: nix build --print-build-logs .#checks.x86_64-linux.pre-commit
 
-      # Install Nix so the lint tools (hadolint, fish, pre-commit) resolve from
-      # the same flake.nix dev shell used locally -- one dependency manifest for
-      # local and CI. `nix develop -c` runs the target inside that shell.
-      - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
-
-      - name: Run pre-commit hooks
-        run: nix develop -c make fmt
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32
+      - run: nix flake check --print-build-logs
 
   build:
     # Pin to 24.04: the rechunk step below runs rootful podman (podman mount),
     # which the rechunk action supports only on ubuntu-24.04, not -latest.
     runs-on: ubuntu-24.04
     needs: lint
-
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       # container-structure-test comes from the flake.nix dev shell (same
       # manifest as local); `podman build` below uses the runner's preinstalled
       # podman directly.
-      - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32
 
       # Build with podman into containers-storage, matching local `make build`.
       # Always tag :latest so the structure tests have a stable ref to target;
       # :latest is only *published* to GHCR on main (see the push step below).
       - name: Build image
+        env:
+          IMAGE_SHA: ${{ github.sha }}
         run: |
           podman build \
             -f ./Containerfile \
             -t stableos:latest \
-            -t "stableos:${{ github.sha }}" \
+            -t "stableos:${IMAGE_SHA}" \
             .
 
       # container-structure-test's docker driver speaks the Docker API, but
       # podman ships a Docker-compatible socket. Point DOCKER_HOST at it so the
-      # tests read the image straight from containers-storage -- the same path
-      # used locally. This avoids copying into the runner's Docker daemon,
+      # tests read the image straight from containers-storage (the same path
+      # used locally). This avoids copying into the runner's Docker daemon,
       # whose overlay2 driver caps images at 127 layers ("max depth exceeded").
       - name: Run container structure tests
         run: |
@@ -112,11 +135,15 @@ jobs:
       - name: Load rechunked image
         # TODO: rechunk temporarily disabled -- re-enable by restoring this `if`.
         if: false && github.ref == 'refs/heads/main'
+        env:
+          RECHUNK_REF: ${{ steps.rechunk.outputs.ref }}
+          RECHUNK_LOCATION: ${{ steps.rechunk.outputs.location }}
+          IMAGE_SHA: ${{ github.sha }}
         run: |
-          IMAGE_ID=$(podman pull "${{ steps.rechunk.outputs.ref }}")
+          IMAGE_ID=$(podman pull "$RECHUNK_REF")
           podman tag "$IMAGE_ID" stableos:latest
-          podman tag "$IMAGE_ID" "stableos:${{ github.sha }}"
-          sudo rm -rf "${{ steps.rechunk.outputs.location }}"
+          podman tag "$IMAGE_ID" "stableos:${IMAGE_SHA}"
+          sudo rm -rf "$RECHUNK_LOCATION"
 
       - name: Login to GHCR
         if: github.ref == 'refs/heads/main'
@@ -139,7 +166,7 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
-      # Sign the pushed manifest by digest (not tag -- tags are mutable, and
+      # Sign the pushed manifest by digest (not tag: tags are mutable, and
       # cosign requires by-digest refs). :latest and :<sha> share one manifest
       # digest, so this single signature covers both. The baked-in policy.json
       # verifies this signature against cosign.pub on every `bootc upgrade`.
@@ -156,9 +183,31 @@ jobs:
         env:
           COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
           COSIGN_PASSWORD: ""
+          IMAGE_DIGEST: ${{ steps.push.outputs.digest }}
         run: |
           cosign sign --yes \
             --new-bundle-format=false \
             --use-signing-config=false \
             --key env://COSIGN_PRIVATE_KEY \
-            ghcr.io/nateinaction/stableos@${{ steps.push.outputs.digest }}
+            "ghcr.io/nateinaction/stableos@${IMAGE_DIGEST}"
+
+  release:
+    needs: [lint, check, build]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # pushes the tag and creates the release
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0 # semantic-release reads every tag and commit
+          persist-credentials: true # it pushes the tag
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32
+      - name: Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: nix shell --inputs-from . nixpkgs#semantic-release -c semantic-release

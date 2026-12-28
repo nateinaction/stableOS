@@ -1,0 +1,32 @@
+name: pr-title
+
+# Squash merges make the PR title the commit subject the release job reads.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  conventional-title:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32
+      - name: Check the title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          # cog panics without a git user; the values are never used.
+          git config user.name pr-title
+          git config user.email pr-title@users.noreply.github.com
+          nix shell --inputs-from . nixpkgs#cocogitto -c cog verify -- "$TITLE"

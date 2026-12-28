@@ -1,38 +1,38 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:recommended"
+    "config:recommended",
+    "docker:pinDigests",
+    "helpers:pinGitHubActionDigests",
+    ":semanticCommits"
   ],
-  "pinDigests": true,
-  "pre-commit": {
-    "enabled": true,
-    "pinDigests": false
-  },
+  "timezone": "America/Chicago",
   "nix": {
-    "enabled": true,
-    "pinDigests": false
+    "enabled": true
   },
-  "automerge": true,
-  "automergeType": "pr",
-  "platformAutomerge": false,
+  "minimumReleaseAge": "3 days",
+  "internalChecksFilter": "strict",
+  "platformAutomerge": true,
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 4am on sunday"],
+    "automerge": true,
+    "semanticCommitType": "fix",
+    "semanticCommitScope": "deps"
+  },
+  "dockerfile": {
+    "managerFilePatterns": ["/(^|/)Containerfile$/"]
+  },
   "packageRules": [
     {
-      "matchUpdateTypes": [
-        "major"
-      ],
-      "automerge": false
+      "description": "Major updates wait for a human",
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+      "automerge": true
     },
     {
       "description": "Only track Fedora releases that have reached GA; bump this cap when the next Fedora version is released (GAs ~April/Oct).",
-      "matchPackageNames": [
-        "quay.io/fedora-ostree-desktops/cosmic-atomic"
-      ],
+      "matchPackageNames": ["quay.io/fedora-ostree-desktops/cosmic-atomic"],
       "allowedVersions": "<=44"
     }
-  ],
-  "dockerfile": {
-    "managerFilePatterns": [
-      "/(^|/)Containerfile$/"
-    ]
-  }
+  ]
 }
