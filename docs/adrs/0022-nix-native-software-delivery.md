@@ -55,13 +55,17 @@ and user layers while keeping Flatpak declaratively for sandboxed GUI apps.
    preserves `cache.nixos.org` hits instead of triggering full-closure rebuilds),
    plus baseline shell/editor availability such as `fish`, `helix`, `alacritty`,
    `direnv`).
-2. **Flatpak via `nix-flatpak` (opt-in sandboxed GUI tier):** high-exposure GUI
-   applications that benefit from desktop portal isolation (most notably
-   Firefox, and optionally apps like Discord). Declared in Nix rather than an
-   imperative `flatpaks.txt` script, with `/var/lib/flatpak` allowlisted in
-   impermanence.
+2. **Flatpak via `nix-flatpak` (opt-in sandboxed GUI tier):** available for
+   GUI applications that specifically benefit from desktop portal isolation
+   (such as Discord or other third-party sandboxed apps). Declared in Nix rather
+   than an imperative `flatpaks.txt` script, with `/var/lib/flatpak` allowlisted
+   in impermanence and an empty system-wide package default so hosts/users opt
+   in explicitly.
 3. **User and per-project Nix (Home Manager + `flake.nix` / `direnv`):**
-   cross-platform user CLI/GUI tooling and per-project development toolchains
+   cross-platform user CLI/GUI tooling — including native Firefox via
+   `programs.firefox` (giving declarative extensions, preferences, search
+   engines, and working native 1Password browser integration across Linux and
+   macOS) — and per-project development toolchains
    ([ADR 0023](0023-declarative-user-state-home-manager.md)).
 
 ### Decision rule (summary)
@@ -69,9 +73,10 @@ and user layers while keeping Flatpak declaratively for sandboxed GUI apps.
 - Is it a system daemon, kernel driver, desktop component, or privileged OS
   integration (including 1Password polkit/browser integration)? Put it in a
   **NixOS module** in this flake.
-- Is it a high-exposure GUI app (such as a web browser) that specifically
-  benefits from Flatpak sandboxing? Declare it via **`nix-flatpak`**.
-- Is it a user-scoped CLI/GUI tool or cross-platform preference? Put it in
+- Is it a GUI app that specifically benefits from Flatpak sandboxing without
+  needing native host IPC? Declare it via **`nix-flatpak`**.
+- Is it a user-scoped CLI/GUI tool, browser (`programs.firefox` with native
+  1Password integration), or cross-platform preference? Put it in
   **Home Manager** (`nateinaction/dotfiles`).
 - Is it a project-specific development toolchain? Put it in the project's
   **`flake.nix`**, auto-activated by **direnv**.
@@ -80,11 +85,13 @@ and user layers while keeping Flatpak declaratively for sandboxed GUI apps.
 
 - Good: eliminates RPM-vs-Nix package duplication and third-party RPM repo
   definitions; one `nixpkgs` ecosystem serves OS, user, and dev layers.
-- Good: preserves Flatpak sandboxing for browsers while making the Flatpak list
-  declarative through Nix instead of a custom shell parser.
+- Good: preserves opt-in Flatpak sandboxing through Nix instead of a custom
+  shell parser while avoiding Flatpak-vs-native IPC friction for Firefox +
+  1Password.
 - Good: 1Password integrates cleanly on NixOS (`programs._1password` and
-  `programs._1password-gui`) without the Fedora Flatpak clipboard bug or manual
-  RPM repo setup from [ADR 0015](0015-password-management.md).
+  `programs._1password-gui`) and talks natively to Home Manager's Firefox
+  extension without the Fedora Flatpak clipboard bug or manual RPM repo setup
+  from [ADR 0015](0015-password-management.md).
 - Bad: Flatpak still exists as a second runtime alongside Nix for sandboxed GUI
   apps, requiring `/var/lib/flatpak` persistence under impermanence.
 - Bad: requires discipline to avoid duplicating user apps between `nix-flatpak`

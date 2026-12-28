@@ -30,3 +30,4 @@ rather than editing history.
 | [0021](0021-automated-verified-nixos-updates.md) | Automated, verified NixOS updates | Accepted |
 | [0022](0022-nix-native-software-delivery.md) | Nix-native software delivery | Accepted |
 | [0023](0023-declarative-user-state-home-manager.md) | Declarative user state with standalone Home Manager and direnv | Accepted |
+| [0024](0024-layered-nixos-modules.md) | Layered NixOS modules for multi-variant machines | Accepted |
