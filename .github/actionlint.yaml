@@ -1,0 +1,5 @@
+# Allow ubuntu-26.04 until rhysd/actionlint ships built-in support
+# (https://github.com/rhysd/actionlint/issues/682).
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04
