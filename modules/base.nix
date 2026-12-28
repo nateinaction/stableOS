@@ -1,0 +1,166 @@
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  cfg = config.stableos;
+in
+{
+  options.stableos = {
+    timeZone = lib.mkOption {
+      type = lib.types.str;
+      default = "America/Chicago";
+      description = "System time zone.";
+    };
+
+    locale = lib.mkOption {
+      type = lib.types.str;
+      default = "en_US.UTF-8";
+      description = "Default system locale.";
+    };
+
+    nixpkgs = {
+      allowedUnfreePackages = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        description = "Explicit allowlist of unfree package names permitted by stableOS modules.";
+      };
+
+      allowedInsecurePackages = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        description = "Explicit allowlist of insecure package names (matched by lib.getName) permitted by stableOS modules.";
+      };
+    };
+
+    user = {
+      name = lib.mkOption {
+        type = lib.types.str;
+        default = "nate";
+        description = "Primary non-root user account.";
+      };
+
+      hashedPasswordFile = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default =
+          if cfg.impermanence.enable then
+            "${cfg.impermanence.persistPath}/passwords/${cfg.user.name}"
+          else
+            null;
+        defaultText = lib.literalExpression ''
+          if config.stableos.impermanence.enable then
+            "''${config.stableos.impermanence.persistPath}/passwords/''${config.stableos.user.name}"
+          else
+            null
+        '';
+        description = "Path to a mkpasswd-generated password hash file (persisted across ephemeral root boots).";
+      };
+
+      authorizedKeys = lib.mkOption {
+        type = lib.types.listOf lib.types.str;
+        default = [ ];
+        description = "SSH public keys authorized for the primary user.";
+      };
+    };
+  };
+
+  config = {
+    nixpkgs.config = lib.mkMerge [
+      (lib.mkIf (cfg.nixpkgs.allowedUnfreePackages != [ ]) {
+        allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) cfg.nixpkgs.allowedUnfreePackages;
+      })
+      (lib.mkIf (cfg.nixpkgs.allowedInsecurePackages != [ ]) {
+        allowInsecurePredicate = pkg: builtins.elem (lib.getName pkg) cfg.nixpkgs.allowedInsecurePackages;
+      })
+    ];
+
+    nix = {
+      settings = {
+        experimental-features = [
+          "nix-command"
+          "flakes"
+        ];
+        trusted-users = [
+          "root"
+          "@wheel"
+        ];
+        auto-optimise-store = true;
+        max-jobs = "auto";
+      };
+    };
+
+    boot = {
+      loader = {
+        systemd-boot = {
+          enable = lib.mkDefault true;
+          configurationLimit = lib.mkDefault 10;
+        };
+        efi.canTouchEfiVariables = lib.mkDefault true;
+      };
+      tmp.cleanOnBoot = true;
+    };
+
+    time.timeZone = cfg.timeZone;
+    i18n.defaultLocale = cfg.locale;
+
+    networking = {
+      networkmanager.enable = lib.mkDefault true;
+      firewall.enable = lib.mkDefault true;
+    };
+
+    # Ref: ADR 0012 (fish), ADR 0023 (direnv + nix-direnv)
+    programs = {
+      fish = {
+        enable = true;
+        interactiveShellInit = ''
+          set -g fish_greeting
+        '';
+      };
+      direnv = {
+        enable = true;
+        nix-direnv.enable = true;
+      };
+      git.enable = true;
+    };
+
+    # Ref: ADR 0014 (helix), ADR 0017 (alacritty), ADR 0019 (uutils-coreutils)
+    environment = {
+      systemPackages = [
+        (lib.hiPrio pkgs.uutils-coreutils-noprefix)
+        pkgs.alacritty
+        pkgs.curl
+        pkgs.helix
+        pkgs.pciutils
+        pkgs.usbutils
+      ];
+      variables.EDITOR = "hx";
+    };
+
+    # Keep user definitions declarative when root is ephemeral so passwords
+    # cannot silently disappear on reboot.
+    users = {
+      mutableUsers = lib.mkDefault (!cfg.impermanence.enable);
+      users.${cfg.user.name} = {
+        isNormalUser = true;
+        shell = pkgs.fish;
+        extraGroups = [
+          "audio"
+          "input"
+          "networkmanager"
+          "video"
+          "wheel"
+        ];
+        openssh.authorizedKeys.keys = cfg.user.authorizedKeys;
+      }
+      // lib.optionalAttrs (cfg.user.hashedPasswordFile != null) {
+        inherit (cfg.user) hashedPasswordFile;
+      };
+    };
+
+    hardware.enableRedistributableFirmware = lib.mkDefault true;
+
+    system.stateVersion = lib.mkDefault "25.11";
+  };
+}

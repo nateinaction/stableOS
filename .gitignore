@@ -1,8 +1,6 @@
-# bootc-image-builder output
-output/
-
-# Build artifacts and downloaded tools
+# Build and installer ISO artifacts
 build/
+output/
 
 # Nix / direnv
 .direnv/
@@ -10,15 +8,12 @@ build/
 result
 result-*
 
-# audit2allow scratch output (local SELinux debugging)
-/nix-local.*
-
-# cosign private signing key -- never commit; only cosign.pub is tracked
-cosign.key
+# Private keys
 *.key
 
-# rumdl lint cache
+# Linters / caches
 .rumdl_cache/
+.ruff_cache/
 
 # Editor and IDE cruft
 .vscode/

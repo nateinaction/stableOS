@@ -9,11 +9,6 @@ on:
 permissions:
   contents: read
 
-# Serialize runs on main so two publishes can't race the mutable :latest tag.
-# On main, cancel-in-progress is false so an in-flight publish (push + rechunk +
-# sign) always finishes: otherwise concurrent runs can leave :latest pointing
-# at one build's digest while the signature covers another's. On PRs, cancel
-# superseded runs to save CI minutes since they never publish.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -43,156 +38,47 @@ jobs:
           nix develop -c gitleaks git --redact --log-opts="$range"
       - run: nix build --print-build-logs .#checks.x86_64-linux.pre-commit
 
-  check:
+  eval:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32
-      - run: nix flake check --print-build-logs
+      - name: Evaluate NixOS configurations
+        run: |
+          nix eval --raw .#nixosConfigurations.macbook-air.config.system.build.toplevel.drvPath
+          echo ""
+          nix eval --raw .#nixosConfigurations.desktop.config.system.build.toplevel.drvPath
+          echo ""
+          nix eval --raw .#nixosConfigurations.iso.config.system.build.isoImage.drvPath
+          echo ""
+      - name: Validate Renovate config
+        run: nix shell --inputs-from . nixpkgs#renovate -c renovate-config-validator --strict
 
-  build:
-    # Track the latest Ubuntu LTS runner. If rechunk is re-enabled below,
-    # verify hhd-dev/rechunk supports rootful podman mount on this runner.
-    runs-on: ubuntu-26.04
+  vm-test:
+    runs-on: ubuntu-latest
     needs: lint
-    timeout-minutes: 60
-    permissions:
-      contents: read
-      packages: write
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-
-      # container-structure-test comes from the flake.nix dev shell (same
-      # manifest as local); `podman build` below uses the runner's preinstalled
-      # podman directly.
+      - name: Enable KVM for QEMU NixOS tests when available
+        run: |
+          if [ -e /dev/kvm ]; then
+            sudo chmod 666 /dev/kvm
+          fi
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32
-
-      # Build with podman into containers-storage, matching local `make build`.
-      # Always tag :latest so the structure tests have a stable ref to target;
-      # :latest is only *published* to GHCR on main (see the push step below).
-      - name: Build image
-        env:
-          IMAGE_SHA: ${{ github.sha }}
-        run: |
-          podman build \
-            -f ./Containerfile \
-            -t stableos:latest \
-            -t "stableos:${IMAGE_SHA}" \
-            .
-
-      # container-structure-test's docker driver speaks the Docker API, but
-      # podman ships a Docker-compatible socket. Point DOCKER_HOST at it so the
-      # tests read the image straight from containers-storage (the same path
-      # used locally). This avoids copying into the runner's Docker daemon,
-      # whose overlay2 driver caps images at 127 layers ("max depth exceeded").
-      - name: Run container structure tests
-        run: |
-          podman system service --time=0 unix:///tmp/podman.sock &
-          timeout 30 bash -c 'until [ -S /tmp/podman.sock ]; do sleep 0.5; done'
-          export DOCKER_HOST=unix:///tmp/podman.sock
-          nix develop -c make test-container-structure
-
-      # Everything below runs on main only: rechunk the freshly built image into
-      # deterministic, package-boundary-aligned layers so bootc update deltas stay
-      # small, then publish the rechunked image. PRs stop after the tests above.
-
-      # rechunk shells out to `sudo podman` and reads from ROOT container storage,
-      # but the build above ran rootless. Copy the image into root storage so the
-      # action's `sudo podman create <ref>` can find it.
-      - name: Copy image into root storage for rechunk
-        # TODO: rechunk temporarily disabled -- re-enable by restoring this `if`.
-        if: false && github.ref == 'refs/heads/main'
-        run: podman save localhost/stableos:latest | sudo podman load
-
-      # Repartition into equal-sized package chunks. `prev-ref` (the last published
-      # image) keeps unchanged chunks byte-stable across builds; it is pulled by the
-      # action's internal skopeo and is a public GHCR package, so no login is needed
-      # here. rechunk strips the image config, so re-apply the Containerfile LABELs
-      # (title/description/source) via `labels` and stamp a YYMMDD version.
-      - name: Rechunk image
-        # TODO: rechunk temporarily disabled -- re-enable by restoring this `if`.
-        if: false && github.ref == 'refs/heads/main'
-        id: rechunk
-        uses: hhd-dev/rechunk@5fbe1d3a639615d2548d83bc888360de6267b1a2 # v1.2.4
         with:
-          ref: localhost/stableos:latest
-          prev-ref: ghcr.io/nateinaction/stableos:latest
-          rechunk: ghcr.io/hhd-dev/rechunk:v1.2.4
-          version: "<date>"
-          labels: |
-            org.opencontainers.image.title=stableOS
-            org.opencontainers.image.description=Custom Fedora bootc COSMIC desktop environment
-            org.opencontainers.image.source=https://github.com/nateinaction/stableOS
-
-      # The rechunk output is an OCI-layout dir (chowned back to the runner), not in
-      # storage. Pull it back into rootless storage and re-tag it to the names the
-      # push step expects, so we publish the rechunked image rather than the original.
-      - name: Load rechunked image
-        # TODO: rechunk temporarily disabled -- re-enable by restoring this `if`.
-        if: false && github.ref == 'refs/heads/main'
-        env:
-          RECHUNK_REF: ${{ steps.rechunk.outputs.ref }}
-          RECHUNK_LOCATION: ${{ steps.rechunk.outputs.location }}
-          IMAGE_SHA: ${{ github.sha }}
-        run: |
-          IMAGE_ID=$(podman pull "$RECHUNK_REF")
-          podman tag "$IMAGE_ID" stableos:latest
-          podman tag "$IMAGE_ID" "stableos:${IMAGE_SHA}"
-          sudo rm -rf "$RECHUNK_LOCATION"
-
-      - name: Login to GHCR
-        if: github.ref == 'refs/heads/main'
-        uses: redhat-actions/podman-login@7719287bc958425c28c9137c5c95a2c13dae854b # v2
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Push to GHCR
-        if: github.ref == 'refs/heads/main'
-        id: push
-        uses: redhat-actions/push-to-registry@8574edeb4472e7345a0730cd12948183718000d3 # v3
-        with:
-          image: stableos
-          tags: latest ${{ github.sha }}
-          registry: ghcr.io/nateinaction
-
-      - name: Install cosign
-        if: github.ref == 'refs/heads/main'
-        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
-
-      # Sign the pushed manifest by digest (not tag: tags are mutable, and
-      # cosign requires by-digest refs). :latest and :<sha> share one manifest
-      # digest, so this single signature covers both. The baked-in policy.json
-      # verifies this signature against cosign.pub on every `bootc upgrade`.
-      #
-      # Use legacy format flags for bootc/containers-image compatibility:
-      #   --new-bundle-format=false: Use old Sigstore bundle format (not the new
-      #     v3 format), which containers/image can verify.
-      # cosign v3 defaults to OCI 1.1 referrers + new bundle format, neither of
-      # which containers-image (skopeo/podman/bootc) supports yet:
-      #   https://github.com/containers/container-libs/issues/388 (open)
-      #   https://github.com/coreos/rpm-ostree/issues/5509 (context)
-      - name: Sign image
-        if: github.ref == 'refs/heads/main'
-        env:
-          COSIGN_PRIVATE_KEY: ${{ secrets.SIGNING_SECRET }}
-          COSIGN_PASSWORD: ""
-          IMAGE_DIGEST: ${{ steps.push.outputs.digest }}
-        run: |
-          cosign sign --yes \
-            --new-bundle-format=false \
-            --use-signing-config=false \
-            --key env://COSIGN_PRIVATE_KEY \
-            "ghcr.io/nateinaction/stableos@${IMAGE_DIGEST}"
+          extra_nix_config: |
+            system-features = nixos-test benchmark big-parallel kvm
+      - name: Run impermanence VM test
+        run: nix build --print-build-logs .#checks.x86_64-linux.vm-impermanence
 
   release:
-    needs: [lint, check, build]
+    needs: [lint, eval, vm-test]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15

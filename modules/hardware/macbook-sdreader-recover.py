@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/env python3
 r"""Suspend/resume helper for the Apple Internal SD Card Reader (05ac:8406).
 
 On MacBookAir6,2, Apple's SSDT3 (\_SB.PCI0.XHC1) skips warm-resetting USB 3.0
@@ -24,6 +24,7 @@ import glob
 import json
 import os
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -43,6 +44,10 @@ STATE_FILE = "/run/macbook-sdreader-mounts.json"
 POLL_INTERVAL_SECONDS = 0.25
 READER_RECOVERY_TIMEOUT_SECONDS = 5.0
 REMOUNT_TIMEOUT_SECONDS = 8.0
+
+
+def resolve_bin(name: str) -> str:
+    return shutil.which(name) or name
 
 
 def unescape_mount_path(raw: str) -> str:
@@ -124,7 +129,6 @@ def remove_state_file() -> None:
     try:
         os.unlink(STATE_FILE)
     except FileNotFoundError:
-        # State file only exists when a partition was mounted before suspend.
         pass
 
 
@@ -133,7 +137,13 @@ def unmount_partition(dev_path: str, mountpoint: str, user: str | None) -> None:
 
     if user:
         res = subprocess.run(
-            ["/usr/bin/udisksctl", "unmount", "--no-user-interaction", "-b", dev_path],
+            [
+                resolve_bin("udisksctl"),
+                "unmount",
+                "--no-user-interaction",
+                "-b",
+                dev_path,
+            ],
             capture_output=True,
             text=True,
             check=False,
@@ -145,8 +155,9 @@ def unmount_partition(dev_path: str, mountpoint: str, user: str | None) -> None:
             file=sys.stderr,
         )
 
+    umount = resolve_bin("umount")
     res = subprocess.run(
-        ["/usr/bin/umount", mountpoint],
+        [umount, mountpoint],
         capture_output=True,
         text=True,
         check=False,
@@ -159,7 +170,7 @@ def unmount_partition(dev_path: str, mountpoint: str, user: str | None) -> None:
         file=sys.stderr,
     )
     lazy = subprocess.run(
-        ["/usr/bin/umount", "-l", mountpoint],
+        [umount, "-l", mountpoint],
         capture_output=True,
         text=True,
         check=False,
@@ -175,7 +186,9 @@ def cmd_suspend() -> int:
     usb_dev = find_card_reader()
     if not usb_dev:
         remove_state_file()
-        print(f"Apple SD Card Reader ({VENDOR_ID}:{PRODUCT_ID}) not present; nothing to unmount.")
+        print(
+            f"Apple SD Card Reader ({VENDOR_ID}:{PRODUCT_ID}) not present; nothing to unmount."
+        )
         return 0
 
     block_devs = find_reader_block_devices(usb_dev)
@@ -258,12 +271,12 @@ def remount_entry(by_uuid: str, user: str | None, mountpoint: str | None) -> Non
         print(f"Remounting {by_uuid} for user {user} via udisksctl...")
         res = subprocess.run(
             [
-                "/usr/bin/systemd-run",
+                resolve_bin("systemd-run"),
                 "--wait",
                 "--quiet",
                 f"--machine={user}@.host",
                 "--user",
-                "/usr/bin/udisksctl",
+                resolve_bin("udisksctl"),
                 "mount",
                 "--no-user-interaction",
                 "-b",
@@ -284,7 +297,7 @@ def remount_entry(by_uuid: str, user: str | None, mountpoint: str | None) -> Non
         print(f"Remounting {by_uuid} at {mountpoint}...")
         os.makedirs(mountpoint, exist_ok=True)
         res = subprocess.run(
-            ["/usr/bin/mount", by_uuid, mountpoint],
+            [resolve_bin("mount"), by_uuid, mountpoint],
             capture_output=True,
             text=True,
             check=False,
@@ -327,7 +340,9 @@ def remount_saved_partitions() -> None:
 
             real_dev = os.path.realpath(by_uuid)
             if real_dev in mounted:
-                print(f"{by_uuid} ({real_dev}) is already mounted at {mounted[real_dev]}.")
+                print(
+                    f"{by_uuid} ({real_dev}) is already mounted at {mounted[real_dev]}."
+                )
                 continue
 
             remount_entry(by_uuid, entry.get("user"), entry.get("mountpoint"))
@@ -366,7 +381,9 @@ def cmd_resume(force: bool, settle: float, off_time: float) -> int:
         return 0
 
     gpiobase = read_gpiobase()
-    print(f"Power-cycling Apple SD Card Reader via GPIO44 (GPIOBASE=0x{gpiobase:04x})...")
+    print(
+        f"Power-cycling Apple SD Card Reader via GPIO44 (GPIOBASE=0x{gpiobase:04x})..."
+    )
     power_cycle_sd_reader(gpiobase, off_time)
 
     recovered = wait_for_card_reader(READER_RECOVERY_TIMEOUT_SECONDS)
