@@ -1,19 +1,17 @@
 # stableOS
 
-A declarative **NixOS** desktop operating system featuring the **COSMIC** desktop environment, **impermanence** (ephemeral `tmpfs` root with an explicit `/persist` allowlist), and **LUKS2 + Btrfs** partitioning via `disko`.
+A declarative **NixOS** operating system featuring layered base/role/hardware modules (`base`, `desktop` with **COSMIC**, `server`), **impermanence** (ephemeral `tmpfs` root with an explicit `/persist` allowlist), and **LUKS2 + Btrfs** partitioning via `disko`.
 
 ## Overview
 
-stableOS is defined as a Nix flake exporting reusable NixOS modules (`nixosModules.default`), host configurations (`macbook-air`, `desktop`), a custom installer ISO (`nixosConfigurations.iso`), and a QEMU `nixosTest` suite verifying boot, core services, and impermanence across reboots.
+stableOS is defined as a Nix flake exporting composable NixOS modules (`nixosModules.base`, `nixosModules.desktop` / `default`, `nixosModules.server`, `nixosModules.macbook-air-6-2`), concrete host variants (`macbook-air`, `desktop`, `server`), a custom installer ISO (`nixosConfigurations.iso`), and a QEMU `nixosTest` suite verifying boot, core services, and impermanence across reboots.
 
 ## Included System Components
 
-- **COSMIC desktop:** Rust-based Wayland desktop environment and `cosmic-greeter` (ADR 0006).
-- **Impermanence + LUKS2/Btrfs (`disko`):** ephemeral `tmpfs` root wiped on every boot, with `@nix`, `@persist`, `@home`, and `@log` Btrfs subvolumes inside LUKS2 (ADR 0020).
-- **Core CLI and shell:** `fish` default shell (ADR 0012), `helix` editor (ADR 0014), `alacritty` terminal (ADR 0017), `uutils-coreutils-noprefix` (ADR 0019), and `direnv` + `nix-direnv` (ADR 0023).
-- **Networking and credentials:** `tailscale` mesh VPN daemon (ADR 0013) and `1password` CLI + desktop app with polkit integration (ADR 0015 / ADR 0022).
-- **Sandboxed GUI tier:** declarative Flatpak via `nix-flatpak` (ships Firefox by default; ADR 0022).
-- **Apple MacBookAir6,2 hardware module:** `broadcom_sta` WiFi, `applesmc` keyboard backlight, `mbpfan`, and USB 3.0 SD card reader (`05ac:8406`) quirk + suspend/resume recovery.
+- **Shared headless base (`nixosModules.base`):** ephemeral `tmpfs` root + LUKS2/Btrfs (`disko`), `impermanence`, `zramSwap`, `systemd-boot`, `fish` default shell (ADR 0012), `helix` editor (ADR 0014), `uutils-coreutils-noprefix` (ADR 0019 / ADR 0022), `direnv` + `nix-direnv` (ADR 0023), `tailscale` (ADR 0013), and staged `system.autoUpgrade` (ADR 0021).
+- **Desktop role (`nixosModules.desktop` / `default`):** COSMIC desktop + `cosmic-greeter` (ADR 0006), PipeWire, Bluetooth, `alacritty` terminal (ADR 0017), `1password` CLI + desktop app with polkit integration (ADR 0022), and declarative Flatpak via `nix-flatpak` shipping Firefox by default (ADR 0022).
+- **Server role (`nixosModules.server`):** headless `base` plus hardened key-only SSH defaults.
+- **Apple MacBookAir6,2 hardware module (`nixosModules.macbook-air-6-2`):** `broadcom_sta` WiFi, `applesmc` keyboard backlight, `mbpfan`, `thermald`, Intel Haswell VA-API (`intel-vaapi-driver`), and USB 3.0 SD card reader (`05ac:8406`) quirk + suspend/resume recovery.
 
 ## Quick Verification
 
@@ -29,28 +27,27 @@ Run lint and static checks (and the QEMU impermanence VM test on `x86_64-linux`)
 nix flake check
 ```
 
-Evaluate all host configurations on any platform (including macOS):
+Validate flake schema and evaluate all host configurations on any platform (including macOS):
 
 ```bash
-nix eval --raw .#nixosConfigurations.macbook-air.config.system.build.toplevel.drvPath
-nix eval --raw .#nixosConfigurations.desktop.config.system.build.toplevel.drvPath
-nix eval --raw .#nixosConfigurations.iso.config.system.build.isoImage.drvPath
+nix flake check --no-build --all-systems
 ```
 
 ## Installation and Updates
 
 See [`docs/deployment.md`](docs/deployment.md) for:
 
+- Composing new host variants or external downstream flakes from `nixosModules.*`
 - Building or downloading the custom installer ISO (`stableos-install <host>`)
-- Partitioning with `disko` and setting the initial `/persist/passwords/nate` hash
+- Partitioning with `disko` and setting the initial `/persist/passwords/<user>` hash
 - Staged automatic updates (`system.autoUpgrade` with `operation = "boot"`) and bootloader rollback
 - Layering personal user configuration via standalone Home Manager (`nateinaction/dotfiles`)
 
 ## Repository Structure
 
 - `flake.nix` / `flake.lock`: NixOS configurations, reusable modules, dev shell, pre-commit checks, and VM tests
-- `modules/`: core OS modules (`base`, `desktop`, `disko`, `flatpak`, `impermanence`, `services`, `updates`) and `hardware/macbook-air-6-2.nix`
-- `hosts/`: host definitions (`macbook-air`, `desktop`, and the custom installer `iso`)
+- `modules/`: core OS modules (`base`, `desktop`, `disko`, `flatpak`, `impermanence`, `onepassword`, `tailscale`, `updates`), role profiles (`profiles/base.nix`, `profiles/desktop.nix`, `profiles/server.nix`), and hardware modules (`hardware/macbook-air-6-2*.nix`)
+- `hosts/`: host variants (`macbook-air`, `desktop`, `server`, and the custom installer `iso`)
 - `tests/`: QEMU `nixosTest` suite (`stableos-vm.nix`) verifying boot and impermanence persistence across reboots
 - `.github/workflows/`: CI (`ci.yaml`), on-demand installer ISO build (`iso.yml`), and conventional PR title check (`pr-title.yaml`)
 - `renovate.json`: automated `flake.lock` and GitHub Actions updates

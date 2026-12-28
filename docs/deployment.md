@@ -1,20 +1,32 @@
 # Deployment
 
+## Module layers and machine variants
+
+stableOS is structured in layers so individual machines are thin variants (either under `hosts/` here or in a separate downstream flake importing `stableOS.nixosModules.*`):
+
+1. **`nixosModules.base`:** shared headless OS base (`nix`, `systemd-boot`, `zramSwap`, `/nix/tmp` for `nix-daemon`, `disko`, `impermanence`, `tailscale`, `system.autoUpgrade`, `fish`, `helix`, `uutils-coreutils-noprefix`, `direnv`). Suitable for both servers and desktops.
+2. **`nixosModules.desktop` / `nixosModules.server`:** role profiles layered on `base`. `desktop` (also exported as `nixosModules.default`) adds COSMIC, PipeWire, Bluetooth, Alacritty, printing, `fwupd`, `nix-flatpak`, and 1Password. `server` adds hardened SSH defaults without GUI packages.
+3. **Hardware modules (`nixosModules.macbook-air-6-2`, etc.):** reusable per-model drivers and quirks.
+4. **Hosts (`hosts/<name>/`):** concrete machine variants combining a role profile, hardware module(s), and host-specific values (`hostName`, `stableos.disk.device` by `/dev/disk/by-id/...`, `stableos.user.name`, `stableos.locale`, `stableos.timeZone`).
+5. **User state (`nateinaction/dotfiles`):** standalone Home Manager layered outside this repository (ADR 0023).
+
 ## Target hosts
 
-- `macbook-air`: Apple MacBookAir6,2 (`x86_64-linux`), `/dev/sda`, LUKS2 + Btrfs, `broadcom_sta`, `applesmc`, `mbpfan`, and SD card reader suspend/resume recovery.
-- `desktop`: generic `x86_64-linux` desktop/laptop, `/dev/nvme0n1`, LUKS2 + Btrfs.
-- `iso`: custom minimal NixOS installer ISO (`x86_64-linux`) with `disko`, `broadcom_sta`, NetworkManager, and `stableos-install`.
+- `macbook-air`: Apple MacBookAir6,2 (`x86_64-linux`), `desktop` profile + `macbook-air-6-2` hardware module (`broadcom_sta`, `applesmc`, `mbpfan`, `thermald`, `intel-vaapi-driver`, SD card reader suspend/resume recovery), pinned `/dev/disk/by-id/ata-APPLE_SSD_SD0128F_132976402814`, LUKS2 + Btrfs.
+- `desktop`: generic `x86_64-linux` workstation (`desktop` profile), `/dev/nvme0n1`, LUKS2 + Btrfs.
+- `server`: generic `x86_64-linux` headless server (`server` profile), `/dev/nvme0n1`, LUKS2 + Btrfs.
+- `iso`: custom minimal NixOS installer ISO (`x86_64-linux`) with `disko`, shared MacBookAir6,2 boot/WiFi drivers, NetworkManager, and `stableos-install`.
 
 ## Where state is stored
 
 - **Ephemeral root (`/`):** mounted on `tmpfs` (`2G`) and wiped on every boot. Any unlisted file written under `/` or `/etc` disappears after reboot.
+- **Swap:** compressed in-RAM swap enabled via `zramSwap`.
 - **Encrypted Btrfs pool (`cryptroot` via LUKS2):**
-  - `@nix` -> `/nix`: read-only Nix store and generations.
-  - `@persist` -> `/persist` (`neededForBoot = true`): allowlisted machine-local state declared in [`modules/impermanence.nix`](../modules/impermanence.nix) plus `/persist/passwords/<user>`.
+  - `@nix` -> `/nix`: read-only Nix store, generations, and `/nix/tmp` (`nix-daemon` `TMPDIR` so builds do not fill the 2G `tmpfs` root).
+  - `@persist` -> `/persist` (`neededForBoot = true`): allowlisted machine-local state declared in [`modules/impermanence.nix`](../modules/impermanence.nix) and service modules, plus `/persist/passwords/<user>`.
   - `@home` -> `/home`: persistent user home directories (dotfiles and user tools managed outside this repo via standalone Home Manager).
   - `@log` -> `/var/log` (`neededForBoot = true`): persistent system logs.
-- **EFI System Partition (`/boot`):** `512M` FAT32 partition holding `systemd-boot` and kernels.
+- **EFI System Partition (`/boot`):** `1G` FAT32 partition holding `systemd-boot` and kernels.
 
 ## Fresh installation
 
@@ -32,13 +44,13 @@
 
 3. Connect to the network (for WiFi on MacBookAir6,2, `nmcli device wifi connect "<SSID>" --ask`).
 
-4. Run the bundled install helper (replace `macbook-air` with `desktop` if installing on generic hardware):
+4. Run the bundled install helper (replace `macbook-air` with `desktop` or `server` for other targets):
 
    ```bash
    sudo stableos-install macbook-air
    ```
 
-   This runs `disko --mode destroy,format,mount` (prompting for the LUKS2 passphrase), creates `/mnt/persist/passwords/nate` via `mkpasswd -m yescrypt`, and runs `nixos-install --no-root-passwd`.
+   This reads `stableos.disk.device`, `stableos.user.name`, and `stableos.impermanence.persistPath` from the target host config, prints `lsblk` and prompts for confirmation before running `disko --mode destroy,format,mount` (which prompts for the LUKS2 passphrase), atomically creates `/mnt/persist/passwords/<user>` via `mkpasswd -m yescrypt`, and runs `nixos-install --no-root-passwd`.
 
 5. Reboot, remove the USB drive, enter the LUKS passphrase, and sign into COSMIC.
 
@@ -49,7 +61,7 @@
 ## Automated updates and rollback
 
 1. **Renovate** opens PRs bumping `flake.lock` and GitHub Actions pins.
-2. **GitHub Actions (`.github/workflows/ci.yaml`)** runs `lint`, `eval`, and `vm-test`. Passing non-major PRs automerge to `main`, and `release` tags `vX.Y.Z` releases via `semantic-release`.
+2. **GitHub Actions (`.github/workflows/ci.yaml`)** runs `lint`, `eval` (`nix flake check --no-build --all-systems`, dynamic evaluation of all `nixosConfigurations`, and Renovate validation), and `vm-test`. Passing non-major PRs automerge to `main`, and `release` tags `vX.Y.Z` releases via `semantic-release`.
 3. **Hosts** run `system.autoUpgrade` daily (`nixos-upgrade.timer`), pulling `github:nateinaction/stableOS#<host>` with `--refresh`, `operation = "boot"`, and `allowReboot = false`. Nix verifies `cache.nixos.org` ed25519 signatures and pinned SHA-256 hashes automatically.
 4. To trigger an upgrade manually:
 
@@ -71,7 +83,7 @@
 
 ## Where CI config lives
 
-- [`.github/workflows/ci.yaml`](../.github/workflows/ci.yaml): `lint` (gitleaks + pre-commit), `eval` (host/ISO evaluation + Renovate validation), `vm-test` (QEMU impermanence test), and `release` (`semantic-release`).
+- [`.github/workflows/ci.yaml`](../.github/workflows/ci.yaml): `lint` (gitleaks + pre-commit), `eval` (flake schema check, host/ISO evaluation, and Renovate validation), `vm-test` (QEMU impermanence test), and `release` (`semantic-release`).
 - [`.github/workflows/pr-title.yaml`](../.github/workflows/pr-title.yaml): enforces conventional PR titles for squash merges.
 - [`.github/workflows/iso.yml`](../.github/workflows/iso.yml): on-demand NixOS installer ISO build.
 - [`.releaserc.json`](../.releaserc.json): semantic-release configuration (`v${version}` tags on `main`).

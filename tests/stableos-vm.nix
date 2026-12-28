@@ -11,27 +11,29 @@ pkgs.testers.runNixOSTest {
 
   nodes.machine =
     {
+      config,
       lib,
       ...
     }:
     {
       imports = [
-        ../modules/base.nix
-        ../modules/impermanence.nix
-        ../modules/services.nix
-        ../modules/updates.nix
+        ../modules
       ];
 
       networking.hostName = "vm-test";
 
-      # Use a headless profile in QEMU while still exercising base, impermanence,
-      # tailscale, updates, and core tools.
+      # Import the full default module and disable GUI/disko/Flatpak/1Password
+      # so the test exercises both the module enable toggles and the headless
+      # base + impermanence + tailscale + auto-upgrade stack.
       stableos = {
+        desktop.enable = false;
+        disk.enable = false;
+        flatpak.enable = false;
         onepassword.enable = false;
         user.hashedPasswordFile = lib.mkForce null;
       };
 
-      users.users.nate.password = "test";
+      users.users.${config.stableos.user.name}.password = "test";
 
       # Mount an ephemeral tmpfs root (virtualisation.diskImage = null) plus a
       # persistent virtual disk at /persist so the test can verify that unlisted
@@ -53,13 +55,13 @@ pkgs.testers.runNixOSTest {
     machine.start()
     machine.wait_for_unit("multi-user.target")
 
-    # Core CLI tools and ADR 0019 (uutils-coreutils)
+    # Core CLI tools, default shell, and ADR 0019 / ADR 0022 (uutils-coreutils)
     machine.succeed("fish --version")
     machine.succeed("hx --version")
-    machine.succeed("alacritty --version")
     machine.succeed("direnv --version")
     ls_version = machine.succeed("ls --version")
     assert "uutils" in ls_version.lower(), f"Expected uutils ls, got: {ls_version}"
+    machine.succeed("test -d /nix/tmp")
 
     # Core services and staged auto-upgrade timer (ADR 0013, ADR 0021)
     machine.wait_for_unit("tailscaled.service")
@@ -73,8 +75,10 @@ pkgs.testers.runNixOSTest {
     machine.succeed("echo keep > /persist/keep-me-test")
     machine.succeed("echo tailscale-state > /var/lib/tailscale/persist-test")
 
-    # Reboot and verify impermanence: ephemeral root resets, /persist survives
-    machine.reboot()
+    # Cold reboot (nixosTest runs QEMU with -no-reboot when booting without a
+    # bootloader, so shutdown + start simulates a full power cycle wiping tmpfs /).
+    machine.shutdown()
+    machine.start()
     machine.wait_for_unit("multi-user.target")
 
     machine.fail("test -e /etc/ephemeral-drift-test")

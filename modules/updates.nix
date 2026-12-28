@@ -26,6 +26,12 @@ in
       default = "daily";
       description = "systemd calendar schedule for staged OS upgrades.";
     };
+
+    gcOptions = lib.mkOption {
+      type = lib.types.str;
+      default = "--delete-older-than 14d";
+      description = "Arguments passed to automatic weekly Nix garbage collection.";
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -43,7 +49,7 @@ in
     nix.gc = {
       automatic = true;
       dates = "weekly";
-      options = "--delete-older-than 30d";
+      options = cfg.gcOptions;
     };
   };
 }

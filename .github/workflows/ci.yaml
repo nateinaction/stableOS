@@ -46,14 +46,19 @@ jobs:
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32
-      - name: Evaluate NixOS configurations
+      - name: Check flake schema and evaluate all NixOS configurations
         run: |
-          nix eval --raw .#nixosConfigurations.macbook-air.config.system.build.toplevel.drvPath
-          echo ""
-          nix eval --raw .#nixosConfigurations.desktop.config.system.build.toplevel.drvPath
-          echo ""
-          nix eval --raw .#nixosConfigurations.iso.config.system.build.isoImage.drvPath
-          echo ""
+          nix flake check --no-build --all-systems
+          for host in $(nix eval --json .#nixosConfigurations --apply builtins.attrNames | jq -r '.[]'); do
+            if [ "$host" = "iso" ]; then
+              attr=".#nixosConfigurations.${host}.config.system.build.isoImage.drvPath"
+            else
+              attr=".#nixosConfigurations.${host}.config.system.build.toplevel.drvPath"
+            fi
+            printf '%s: ' "$host"
+            nix eval --raw "$attr"
+            echo ""
+          done
       - name: Validate Renovate config
         run: nix shell --inputs-from . nixpkgs#renovate -c renovate-config-validator --strict
 
