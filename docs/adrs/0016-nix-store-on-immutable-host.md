@@ -1,6 +1,6 @@
 # Hosting the Nix store on an immutable host
 
-- Status: accepted
+- Status: superseded by [ADR 0020](0020-build-on-nixos-with-impermanence.md)
 - Date: 2026-07-05
 - Deciders: nateinaction
 - Guiding principles: [Immutability and Reliability](../ARCHITECTURE.md#1-immutability-and-reliability), [Portability and Reproducibility](../ARCHITECTURE.md#2-portability-and-reproducibility), [Layered Software Delivery](../ARCHITECTURE.md#4-layered-software-delivery)

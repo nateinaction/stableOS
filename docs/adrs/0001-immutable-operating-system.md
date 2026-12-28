@@ -1,6 +1,6 @@
 # Build on an immutable operating system
 
-- Status: accepted
+- Status: superseded by [ADR 0020](0020-build-on-nixos-with-impermanence.md)
 - Date: 2026-07-04
 - Deciders: nateinaction
 - Guiding principles: [Immutability and Reliability](../ARCHITECTURE.md#1-immutability-and-reliability), [Portability and Reproducibility](../ARCHITECTURE.md#2-portability-and-reproducibility)

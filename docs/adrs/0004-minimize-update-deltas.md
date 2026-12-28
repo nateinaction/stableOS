@@ -1,6 +1,6 @@
 # Minimize update download deltas
 
-- Status: accepted
+- Status: superseded by [ADR 0021](0021-automated-verified-nixos-updates.md)
 - Date: 2026-07-04
 - Deciders: nateinaction
 - Guiding principles: [Continuous, Automated Updates](../ARCHITECTURE.md#6-continuous-automated-updates), [Portability and Reproducibility](../ARCHITECTURE.md#2-portability-and-reproducibility)
