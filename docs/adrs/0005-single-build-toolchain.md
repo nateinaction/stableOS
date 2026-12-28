@@ -1,6 +1,6 @@
 # Single build toolchain
 
-- Status: accepted
+- Status: superseded by [ADR 0020](0020-build-on-nixos-with-impermanence.md)
 - Date: 2026-07-04
 - Deciders: nateinaction
 - Guiding principle: [One Way to Do Things](../ARCHITECTURE.md#7-one-way-to-do-things)

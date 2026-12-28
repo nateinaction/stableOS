@@ -1,6 +1,6 @@
 # Declarative user state with chezmoi, Nix, and direnv
 
-- Status: accepted
+- Status: superseded by [ADR 0023](0023-declarative-user-state-home-manager.md)
 - Date: 2026-07-05
 - Deciders: nateinaction
 - Guiding principles: [User State Is Declared by Users, Not the Build](../ARCHITECTURE.md#8-user-state-is-declared-by-users-not-the-build), [Portability and Reproducibility](../ARCHITECTURE.md#2-portability-and-reproducibility), [Prefer Memory-Safe Tooling](../ARCHITECTURE.md#3-prefer-memory-safe-tooling)

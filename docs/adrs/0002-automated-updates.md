@@ -1,6 +1,6 @@
 # Automated updates
 
-- Status: accepted
+- Status: superseded by [ADR 0021](0021-automated-verified-nixos-updates.md)
 - Date: 2026-07-04
 - Deciders: nateinaction
 - Guiding principle: [Continuous, Automated Updates](../ARCHITECTURE.md#6-continuous-automated-updates)
