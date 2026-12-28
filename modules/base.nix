@@ -21,6 +21,18 @@ in
       description = "Default system locale.";
     };
 
+    preferredLanguages = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [
+        "es_US"
+        "es"
+        "en_US"
+        "en"
+      ];
+      description = "Ordered gettext/desktop LANGUAGE fallback list (colon-joined into i18n.extraLocaleSettings.LANGUAGE).";
+    };
+
     nixpkgs = {
       allowedUnfreePackages = lib.mkOption {
         type = lib.types.listOf lib.types.str;
@@ -116,7 +128,12 @@ in
     };
 
     time.timeZone = cfg.timeZone;
-    i18n.defaultLocale = cfg.locale;
+    i18n = {
+      defaultLocale = cfg.locale;
+      extraLocaleSettings = lib.mkIf (cfg.preferredLanguages != [ ]) {
+        LANGUAGE = lib.concatStringsSep ":" cfg.preferredLanguages;
+      };
+    };
 
     # Universal Caps Lock -> Escape remapping across every stableOS host
     # (early-boot LUKS console, server TTYs, and desktop sessions; ADR 0024).

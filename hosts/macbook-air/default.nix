@@ -10,6 +10,12 @@
   stableos = {
     timeZone = "America/Chicago";
     locale = "es_US.UTF-8";
+    preferredLanguages = [
+      "es_US"
+      "es"
+      "en_US"
+      "en"
+    ];
     user.name = "ngay";
     disk = {
       # Pin the internal APPLE SSD by stable ID so booting from a USB installer
