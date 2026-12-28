@@ -61,8 +61,11 @@ stableOS is structured in layers so individual machines are thin variants (eithe
 ## Automated updates and rollback
 
 1. **Renovate** opens PRs bumping `flake.lock` and GitHub Actions pins.
-2. **GitHub Actions (`.github/workflows/ci.yaml`)** runs `lint`, `eval` (`nix flake check --no-build --all-systems`, dynamic evaluation of all `nixosConfigurations`, and Renovate validation), and `vm-test`. Passing non-major PRs automerge to `main`, and `release` tags `vX.Y.Z` releases via `semantic-release`.
+
+2. **GitHub Actions (`.github/workflows/ci.yaml`)** runs `lint`, `check` (`nix flake check --no-build --all-systems`, dynamic evaluation of all `nixosConfigurations`, and Renovate validation), and `build` (QEMU impermanence VM test). Passing non-major PRs automerge to `main`, and `release` tags `vX.Y.Z` releases via `semantic-release`.
+
 3. **Hosts** run `system.autoUpgrade` daily (`nixos-upgrade.timer`), pulling `github:nateinaction/stableOS#<host>` with `--refresh`, `operation = "boot"`, and `allowReboot = false`. Nix verifies `cache.nixos.org` ed25519 signatures and pinned SHA-256 hashes automatically.
+
 4. To trigger an upgrade manually:
 
    ```bash
@@ -83,7 +86,7 @@ stableOS is structured in layers so individual machines are thin variants (eithe
 
 ## Where CI config lives
 
-- [`.github/workflows/ci.yaml`](../.github/workflows/ci.yaml): `lint` (gitleaks + pre-commit), `eval` (flake schema check, host/ISO evaluation, and Renovate validation), `vm-test` (QEMU impermanence test), and `release` (`semantic-release`).
+- [`.github/workflows/ci.yaml`](../.github/workflows/ci.yaml): `lint` (gitleaks + pre-commit), `check` (flake schema check, host/ISO evaluation, and Renovate validation), `build` (QEMU impermanence VM test), and `release` (`semantic-release`).
 - [`.github/workflows/pr-title.yaml`](../.github/workflows/pr-title.yaml): enforces conventional PR titles for squash merges.
 - [`.github/workflows/iso.yml`](../.github/workflows/iso.yml): on-demand NixOS installer ISO build.
 - [`.releaserc.json`](../.releaserc.json): semantic-release configuration (`v${version}` tags on `main`).

@@ -48,7 +48,6 @@ in
       hideMounts = true;
       directories = [
         "/etc/NetworkManager/system-connections"
-        "/etc/ssh"
         "/var/lib/nixos"
         "/var/lib/systemd/coredump"
         "/var/lib/systemd/timers"
@@ -60,5 +59,19 @@ in
       ]
       ++ cfg.extraFiles;
     };
+
+    # Persist SSH host keys directly under persistPath rather than bind-mounting
+    # /etc/ssh, which would hide NixOS-generated /etc/ssh/sshd_config.
+    services.openssh.hostKeys = lib.mkDefault [
+      {
+        path = "${cfg.persistPath}/etc/ssh/ssh_host_ed25519_key";
+        type = "ed25519";
+      }
+      {
+        path = "${cfg.persistPath}/etc/ssh/ssh_host_rsa_key";
+        bits = 4096;
+        type = "rsa";
+      }
+    ];
   };
 }

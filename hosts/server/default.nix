@@ -1,5 +1,6 @@
 {
   imports = [
+    ../common.nix
     ../../modules/profiles/server.nix
   ];
 

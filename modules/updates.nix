@@ -11,14 +11,13 @@ in
     enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = "Enable automatic staged NixOS upgrades from this flake repository.";
+      description = "Enable automatic staged NixOS upgrades and Nix garbage collection.";
     };
 
     flake = lib.mkOption {
-      type = lib.types.str;
-      default = "github:nateinaction/stableOS#${config.networking.hostName}";
-      defaultText = lib.literalExpression ''"github:nateinaction/stableOS#''${config.networking.hostName}"'';
-      description = "Flake reference tracked by system.autoUpgrade.";
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "Flake reference tracked by system.autoUpgrade. Must be set per host (left null in shared modules so downstream flakes do not accidentally upgrade from upstream).";
     };
 
     dates = lib.mkOption {
@@ -34,22 +33,26 @@ in
     };
   };
 
-  config = lib.mkIf cfg.enable {
-    # Ref: ADR 0021 (Automated, verified NixOS updates)
-    # Renovate updates flake.lock on main (gated by CI); hosts pull the latest
-    # CI-verified commit and stage the new generation for the next reboot.
-    system.autoUpgrade = {
-      enable = true;
-      inherit (cfg) flake dates;
-      flags = [ "--refresh" ];
-      operation = "boot";
-      allowReboot = false;
-    };
+  config = lib.mkMerge [
+    (lib.mkIf (cfg.enable && cfg.flake != null) {
+      # Ref: ADR 0021 (Automated, verified NixOS updates)
+      # Renovate updates flake.lock on main (gated by CI); hosts pull the latest
+      # CI-verified commit and stage the new generation for the next reboot.
+      system.autoUpgrade = {
+        enable = true;
+        inherit (cfg) flake dates;
+        flags = [ "--refresh" ];
+        operation = "boot";
+        allowReboot = false;
+      };
+    })
 
-    nix.gc = {
-      automatic = true;
-      dates = "weekly";
-      options = cfg.gcOptions;
-    };
-  };
+    (lib.mkIf cfg.enable {
+      nix.gc = {
+        automatic = true;
+        dates = "weekly";
+        options = cfg.gcOptions;
+      };
+    })
+  ];
 }
