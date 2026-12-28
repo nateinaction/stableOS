@@ -182,6 +182,21 @@ RUN rpm --import https://downloads.1password.com/linux/keys/1password.asc && \
     dnf5 install -y 1password 1password-cli && \
     dnf5 clean all
 
+# Replace GNU coreutils with uutils-coreutils, a memory-safe Rust
+# reimplementation. Use relative symlinks (uu_<tool>, not /usr/bin/uu_<tool>)
+# so paths stay inside the rootfs for `bootc container lint` and sysroot mounts.
+# Ref: ADR-0019 (rust-uutils-coreutils)
+RUN dnf5 install -y uutils-coreutils && \
+    count=0 && \
+    for uu in /usr/bin/uu_*; do \
+        [ -e "${uu}" ] || continue; \
+        name="${uu##*/}"; \
+        ln -sf "${name}" "/usr/bin/${name#uu_}" || exit 1; \
+        count=$((count + 1)); \
+    done && \
+    test "${count}" -gt 0 && \
+    dnf5 clean all
+
 # Copy skeleton defaults for new users.
 COPY files/skel/ /etc/skel/
 
