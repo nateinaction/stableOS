@@ -21,10 +21,8 @@ in
 
     packages = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = [
-        "org.mozilla.firefox"
-      ];
-      description = "System-wide Flatpak app IDs installed declaratively from Flathub.";
+      default = [ ];
+      description = "System-wide Flatpak app IDs installed declaratively from Flathub (opt-in per host; Firefox is managed natively via Home Manager per ADR 0022).";
     };
   };
 

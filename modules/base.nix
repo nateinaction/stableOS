@@ -118,6 +118,17 @@ in
     time.timeZone = cfg.timeZone;
     i18n.defaultLocale = cfg.locale;
 
+    # Universal Caps Lock -> Escape remapping across every stableOS host
+    # (early-boot LUKS console, server TTYs, and desktop sessions; ADR 0024).
+    services.xserver.xkb = {
+      layout = lib.mkDefault "us";
+      options = lib.mkDefault "caps:escape";
+    };
+    console = {
+      useXkbConfig = lib.mkDefault true;
+      earlySetup = lib.mkDefault true;
+    };
+
     networking = {
       networkmanager.enable = lib.mkDefault true;
       firewall.enable = lib.mkDefault true;

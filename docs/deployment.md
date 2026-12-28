@@ -4,7 +4,7 @@
 
 stableOS is structured in layers so individual machines are thin variants (either under `hosts/` here or in a separate downstream flake importing `stableOS.nixosModules.*`):
 
-1. **`nixosModules.base`:** shared headless OS base (`nix`, `systemd-boot`, `zramSwap`, `/nix/tmp` for `nix-daemon`, `disko`, `impermanence`, `tailscale`, `system.autoUpgrade`, `fish`, `helix`, `uutils-coreutils-noprefix`, `direnv`). Suitable for both servers and desktops.
+1. **`nixosModules.base`:** shared headless OS base (`nix`, `systemd-boot`, `zramSwap`, `/nix/tmp` for `nix-daemon`, `caps:escape` console/XKB keymap, `disko`, `impermanence`, `tailscale`, `system.autoUpgrade`, `fish`, `helix`, `uutils-coreutils-noprefix`, `direnv`). Suitable for both servers and desktops.
 2. **`nixosModules.desktop` / `nixosModules.server`:** role profiles layered on `base`. `desktop` (also exported as `nixosModules.default`) adds COSMIC, PipeWire, Bluetooth, Alacritty, printing, `fwupd`, `nix-flatpak`, and 1Password. `server` adds hardened SSH defaults without GUI packages.
 3. **Hardware modules (`nixosModules.macbook-air-6-2`, etc.):** reusable per-model drivers and quirks.
 4. **Hosts (`hosts/<name>/`):** concrete machine variants combining a role profile, hardware module(s), and host-specific values (`hostName`, `stableos.disk.device` by `/dev/disk/by-id/...`, `stableos.user.name`, `stableos.locale`, `stableos.timeZone`).
