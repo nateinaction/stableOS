@@ -19,6 +19,17 @@ let
     )
   '';
 
+  # Upstream COSMIC maps the Terminal system action (Super+T) to cosmic-term.
+  # Patch only the Terminal entry via hiPrio so Alacritty (ADR 0017) is the
+  # system default terminal while inheriting all other upstream actions safely.
+  cosmicSystemActions = pkgs.runCommand "cosmic-system-actions-alacritty" { } ''
+    src="${pkgs.cosmic-settings-daemon}/share/cosmic/com.system76.CosmicSettings.Shortcuts/v1/system_actions"
+    dst="$out/share/cosmic/com.system76.CosmicSettings.Shortcuts/v1/system_actions"
+    mkdir -p "$(dirname "$dst")"
+    sed 's/Terminal: "cosmic-term"/Terminal: "alacritty"/' "$src" > "$dst"
+    grep -q 'Terminal: "alacritty"' "$dst"
+  '';
+
   # Upstream COSMIC 1.12.0 ships com.system76.CosmicWorkspaces.desktop and
   # com.system76.CosmicAppLibrary.desktop without Name[es] entries (causing the
   # top-bar Workspaces/Applications buttons to fall back to English under es*
@@ -65,7 +76,8 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    # Ref: ADR 0006 (COSMIC desktop), ADR 0017 (Alacritty), ADR 0020 (NixOS base)
+    # Ref: ADR 0025 (minimal COSMIC on NixOS, supersedes ADR 0006), ADR 0014 (Helix),
+    # ADR 0017 (Alacritty), ADR 0020 (NixOS base), ADR 0022 (Nix-native delivery)
     services = {
       desktopManager.cosmic.enable = true;
       displayManager.cosmic-greeter.enable = true;
@@ -96,15 +108,32 @@ in
     # layer limited to default system font coverage.
     fonts.enableDefaultPackages = true;
 
-    environment.systemPackages = [
-      (lib.hiPrio cosmicWorkspaceDefaults)
-      (lib.hiPrio cosmicDesktopEntryI18nFix)
-      pkgs.alacritty
-      # Wayland CLI clipboard parity (wl-copy/wl-paste) for Helix and CLI tools
-      # like gh; kept in the desktop layer rather than headless base/dotfiles.
-      # Prefer the Rust implementation over C wl-clipboard (Principle 3).
-      pkgs.wl-clipboard-rs
-    ];
+    # Keep COSMIC minimal: omit duplicate and optional standalone apps in favor
+    # of core OS choices (Alacritty, Helix, declarative Nix/Flatpak; ADRs 0014,
+    # 0017, 0022, 0025) and Home Manager. Core COSMIC components (files,
+    # screenshot, settings, theme bundles) stay installed.
+    environment = {
+      cosmic.excludePackages = with pkgs; [
+        cosmic-edit
+        cosmic-player
+        cosmic-reader
+        cosmic-store
+        cosmic-term
+        cosmic-viewer
+        cosmic-wallpapers
+      ];
+
+      systemPackages = [
+        (lib.hiPrio cosmicWorkspaceDefaults)
+        (lib.hiPrio cosmicSystemActions)
+        (lib.hiPrio cosmicDesktopEntryI18nFix)
+        pkgs.alacritty
+        # Wayland CLI clipboard parity (wl-copy/wl-paste) for Helix and CLI tools
+        # like gh; kept in the desktop layer rather than headless base/dotfiles.
+        # Prefer the Rust implementation over C wl-clipboard (Principle 3).
+        pkgs.wl-clipboard-rs
+      ];
+    };
 
     # Persist desktop and laptop service state across ephemeral root boots.
     # /etc/cups is a NixOS-managed symlink; runtime printer state lives in /var/lib/cups.
@@ -112,6 +141,12 @@ in
       "/var/lib/AccountsService"
       "/var/lib/bluetooth"
       "/var/lib/colord"
+      {
+        directory = "/var/lib/cosmic-greeter";
+        user = "cosmic-greeter";
+        group = "cosmic-greeter";
+        mode = "0750";
+      }
       "/var/lib/cups"
       "/var/lib/fwupd"
       "/var/lib/power-profiles-daemon"
