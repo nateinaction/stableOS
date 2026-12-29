@@ -63,6 +63,9 @@ pkgs.testers.runNixOSTest {
     machine.succeed("hx --version")
     machine.succeed("direnv --version")
     assert "warn_timeout 0s" in machine.succeed("direnv status")
+    machine.succeed("grep -Fx 'Defaults lecture = never' /etc/sudoers")
+    sudo_out = machine.succeed("su -s /bin/sh - user -c 'echo test | sudo -S true 2>&1'")
+    assert "usual lecture" not in sudo_out.lower(), f"Unexpected sudo lecture: {sudo_out}"
     ls_version = machine.succeed("ls --version")
     assert "uutils" in ls_version.lower(), f"Expected uutils ls, got: {ls_version}"
     machine.succeed("test -d /nix/tmp")
