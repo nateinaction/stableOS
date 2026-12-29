@@ -1,5 +1,5 @@
 {
-  description = "stableOS: declarative NixOS desktop OS with KDE Plasma 6 and impermanence";
+  description = "stableOS: declarative NixOS desktop OS with COSMIC and impermanence";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";

@@ -2,7 +2,7 @@
 
 ## Overview
 
-stableOS is a personal daily-driver operating system built as a declarative **NixOS** flake with **impermanence**, featuring the KDE Plasma 6 desktop and layered base/role/hardware modules. This document captures the guiding principles that shape architecture and design decisions. These principles are mutable and can evolve; for immutable records of *specific decisions and their rationale*, see [`docs/adrs/`](adrs/).
+stableOS is a personal daily-driver operating system built as a declarative **NixOS** flake with **impermanence**, featuring the COSMIC desktop and layered base/role/hardware modules. This document captures the guiding principles that shape architecture and design decisions. These principles are mutable and can evolve; for immutable records of *specific decisions and their rationale*, see [`docs/adrs/`](adrs/).
 
 ## Guiding Principles
 

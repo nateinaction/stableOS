@@ -1,6 +1,6 @@
 # Use the COSMIC desktop environment
 
-- Status: superseded by [ADR 0025](0025-desktop-environment-kde-plasma.md)
+- Status: accepted
 - Date: 2026-07-04
 - Deciders: nateinaction
 - Guiding principle: [Prefer Memory-Safe Tooling](../ARCHITECTURE.md#3-prefer-memory-safe-tooling)
