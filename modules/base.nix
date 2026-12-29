@@ -203,6 +203,10 @@ in
       };
     };
 
+    # Ephemeral tmpfs root wipes /var/db/sudo/lectured on every boot; suppress
+    # the first-run sudo lecture banner so it does not repeat after every reboot.
+    security.sudo.extraConfig = "Defaults lecture = never";
+
     hardware = {
       enableRedistributableFirmware = lib.mkDefault true;
       cpu = {
