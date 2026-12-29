@@ -1,6 +1,6 @@
 # AGENTS.md
 
-stableOS is a custom declarative NixOS operating system featuring layered base/role/hardware modules (`base`, `desktop` with COSMIC, `server`, and reusable hardware modules) and impermanence (ephemeral `tmpfs` root with an explicit `/persist` allowlist), defined as a Nix flake in this repository.
+stableOS is a custom declarative NixOS operating system featuring layered base/role/hardware modules (`base`, `desktop` with KDE Plasma 6, `server`, and reusable hardware modules) and impermanence (ephemeral `tmpfs` root with an explicit `/persist` allowlist), defined as a Nix flake in this repository.
 The dev, lint, and test toolchain is declared in `flake.nix` (`git-hooks.nix` + `checks.pre-commit` + `checks.x86_64-linux.vm-impermanence`) and shared between local shells and CI.
 
 ## Commands
