@@ -1,7 +1,6 @@
 {
   imports = [
     ../common.nix
-    ../../modules/profiles/server.nix
   ];
 
   networking.hostName = "server";

@@ -1,8 +1,6 @@
 {
   imports = [
     ../common.nix
-    ../../modules/profiles/desktop.nix
-    ../../modules/hardware/macbook-air-6-2.nix
   ];
 
   networking.hostName = "macbook-air";

@@ -98,8 +98,8 @@ in
           "root"
           "@wheel"
         ];
-        auto-optimise-store = true;
-        max-jobs = "auto";
+        auto-optimise-store = lib.mkDefault true;
+        max-jobs = lib.mkDefault "auto";
       };
     };
 
@@ -127,9 +127,9 @@ in
       tmp.cleanOnBoot = true;
     };
 
-    time.timeZone = cfg.timeZone;
+    time.timeZone = lib.mkDefault cfg.timeZone;
     i18n = {
-      defaultLocale = cfg.locale;
+      defaultLocale = lib.mkDefault cfg.locale;
       extraLocaleSettings = lib.mkIf (cfg.preferredLanguages != [ ]) {
         LANGUAGE = lib.concatStringsSep ":" cfg.preferredLanguages;
       };
@@ -184,18 +184,14 @@ in
     # Keep user definitions declarative when root is ephemeral so passwords
     # cannot silently disappear on reboot.
     users = {
-      defaultUserShell = pkgs.fish;
+      defaultUserShell = lib.mkOverride 900 pkgs.fish;
       mutableUsers = lib.mkDefault (!cfg.impermanence.enable);
       users.${cfg.user.name} = {
         isNormalUser = true;
-        shell = pkgs.fish;
         extraGroups = [
-          "audio"
-          "input"
-          "networkmanager"
-          "video"
           "wheel"
-        ];
+        ]
+        ++ lib.optional config.networking.networkmanager.enable "networkmanager";
         openssh.authorizedKeys.keys = cfg.user.authorizedKeys;
       }
       // lib.optionalAttrs (cfg.user.hashedPasswordFile != null) {

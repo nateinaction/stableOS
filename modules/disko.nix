@@ -1,6 +1,5 @@
 {
   config,
-  inputs,
   lib,
   ...
 }:
@@ -36,10 +35,6 @@ let
   };
 in
 {
-  imports = [
-    inputs.disko.nixosModules.disko
-  ];
-
   options.stableos.disk = {
     enable = lib.mkOption {
       type = lib.types.bool;

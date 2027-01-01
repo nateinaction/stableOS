@@ -135,6 +135,12 @@ in
       ];
     };
 
+    users.users.${config.stableos.user.name}.extraGroups = [
+      "audio"
+      "input"
+      "video"
+    ];
+
     # Persist desktop and laptop service state across ephemeral root boots.
     # /etc/cups is a NixOS-managed symlink; runtime printer state lives in /var/lib/cups.
     stableos.impermanence.extraDirectories = [
@@ -150,8 +156,6 @@ in
       "/var/lib/cups"
       "/var/lib/fwupd"
       "/var/lib/power-profiles-daemon"
-      "/var/lib/systemd/backlight"
-      "/var/lib/systemd/rfkill"
       "/var/lib/upower"
     ];
   };
