@@ -1,4 +1,5 @@
 # Unattended LUKS unlock in initrd via Clevis and a LAN Tang server (NBDE).
+# Ref: ADR 0026 (Opt-in Network-Bound Disk Encryption)
 #
 # Opt-in and standalone: usable both through stableOS profiles (where disko owns
 # `boot.initrd.luks.devices.cryptroot`) and by external NixOS hosts importing

@@ -125,6 +125,7 @@
       nixosModules = {
         default = self.nixosModules.desktop;
         base = {
+          key = "stableOS#nixosModules.base";
           imports = [
             inputs.disko.nixosModules.disko
             inputs.impermanence.nixosModules.impermanence
@@ -132,6 +133,7 @@
           ];
         };
         desktop = {
+          key = "stableOS#nixosModules.desktop";
           imports = [
             self.nixosModules.base
             inputs.nix-flatpak.nixosModules.nix-flatpak
@@ -139,6 +141,7 @@
           ];
         };
         server = {
+          key = "stableOS#nixosModules.server";
           imports = [
             self.nixosModules.base
             ./modules/profiles/server.nix
@@ -204,6 +207,9 @@
         // nixpkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
           vm-impermanence = import ./tests/stableos-vm.nix {
             inherit self pkgs;
+          };
+          tang-unlock-eval = import ./tests/tang-unlock-eval.nix {
+            inherit nixpkgs self pkgs;
           };
         }
       );

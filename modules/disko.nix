@@ -31,7 +31,8 @@ let
         mountpoint = "/var/log";
         mountOptions = btrfsMountOptions;
       };
-    };
+    }
+    // cfg.extraSubvolumes;
   };
 in
 {
@@ -58,6 +59,21 @@ in
       type = lib.types.str;
       default = "2G";
       description = "Size cap for the ephemeral tmpfs root filesystem.";
+    };
+
+    extraSubvolumes = lib.mkOption {
+      type = lib.types.attrsOf lib.types.attrs;
+      default = { };
+      example = {
+        "@tmp" = {
+          mountpoint = "/tmp";
+          mountOptions = [
+            "compress=zstd"
+            "noatime"
+          ];
+        };
+      };
+      description = "Additional Btrfs subvolumes merged into the root Btrfs pool.";
     };
   };
 
