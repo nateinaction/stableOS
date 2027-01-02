@@ -1,6 +1,5 @@
 {
   config,
-  inputs,
   lib,
   ...
 }:
@@ -8,10 +7,6 @@ let
   cfg = config.stableos.impermanence;
 in
 {
-  imports = [
-    inputs.impermanence.nixosModules.impermanence
-  ];
-
   options.stableos.impermanence = {
     enable = lib.mkOption {
       type = lib.types.bool;
@@ -47,11 +42,13 @@ in
     environment.persistence.${cfg.persistPath} = {
       hideMounts = true;
       directories = [
-        "/etc/NetworkManager/system-connections"
         "/var/lib/nixos"
-        "/var/lib/systemd/coredump"
-        "/var/lib/systemd/timers"
+        # Persist /var/lib/systemd as a whole so systemd-creds host keys
+        # (credential.secret), timers, coredumps, backlight, and rfkill state
+        # all survive ephemeral root boots without overlapping nested mounts.
+        "/var/lib/systemd"
       ]
+      ++ lib.optional config.networking.networkmanager.enable "/etc/NetworkManager/system-connections"
       ++ cfg.extraDirectories;
 
       files = [

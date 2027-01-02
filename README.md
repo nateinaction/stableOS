@@ -4,13 +4,14 @@ A declarative **NixOS** operating system featuring layered base/role/hardware mo
 
 ## Overview
 
-stableOS is defined as a Nix flake exporting composable NixOS modules (`nixosModules.base`, `nixosModules.desktop` / `default`, `nixosModules.server`, `nixosModules.macbook-air-6-2`), concrete host variants (`macbook-air`, `desktop`, `server`), a custom installer ISO (`nixosConfigurations.iso`), and a QEMU `nixosTest` suite verifying boot, core services, and impermanence across reboots.
+stableOS is defined as a Nix flake exporting composable NixOS modules (`nixosModules.base`, `nixosModules.desktop` / `default`, `nixosModules.server`, `nixosModules.tang-unlock`, `nixosModules.macbook-air-6-2`), concrete host variants (`macbook-air`, `desktop`, `server`), a custom installer ISO (`nixosConfigurations.iso`), and a QEMU `nixosTest` suite verifying boot, core services, and impermanence across reboots.
 
 ## Included System Components
 
 - **Shared headless base (`nixosModules.base`):** ephemeral `tmpfs` root + LUKS2/Btrfs (`disko`), `impermanence`, `zramSwap`, `systemd-boot`, universal `caps:escape` keymap, `fish` default shell (ADR 0012), `helix` editor (ADR 0014), `uutils-coreutils-noprefix` (ADR 0019 / ADR 0022), `direnv` + `nix-direnv` (ADR 0023), `tailscale` (ADR 0013), and staged `system.autoUpgrade` (ADR 0021).
 - **Desktop role (`nixosModules.desktop` / `default`):** minimal COSMIC desktop + `cosmic-greeter` (ADR 0025), PipeWire, Bluetooth, `alacritty` terminal (ADR 0017), `1password` CLI + desktop app with polkit integration (ADR 0022), and opt-in declarative Flatpak via `nix-flatpak` (ADR 0022; native Firefox is managed via Home Manager).
 - **Server role (`nixosModules.server`):** headless `base` plus hardened key-only SSH defaults.
+- **Tang NBDE unlock (`nixosModules.tang-unlock`):** opt-in unattended LUKS unlock in initrd via Clevis and a LAN Tang server with IPv4 wait-online and bounded retry logic (included in `base` with `enable = false`, and also usable standalone by external NixOS hosts).
 - **Apple MacBookAir6,2 hardware module (`nixosModules.macbook-air-6-2`):** `broadcom_sta` WiFi, `applesmc` keyboard backlight, `mbpfan`, `thermald`, Intel Haswell VA-API (`intel-vaapi-driver`), and USB 3.0 SD card reader (`05ac:8406`) quirk + suspend/resume recovery.
 
 ## Quick Verification

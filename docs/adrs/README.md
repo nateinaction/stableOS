@@ -32,3 +32,4 @@ rather than editing history.
 | [0023](0023-declarative-user-state-home-manager.md) | Declarative user state with standalone Home Manager and direnv | Accepted |
 | [0024](0024-layered-nixos-modules.md) | Layered NixOS modules for multi-variant machines | Accepted |
 | [0025](0025-minimal-cosmic-on-nixos.md) | Minimal COSMIC desktop on NixOS | Accepted |
+| [0026](0026-network-bound-disk-encryption-tang.md) | Opt-in Network-Bound Disk Encryption (Clevis and Tang) | Accepted |

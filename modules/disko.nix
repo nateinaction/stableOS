@@ -1,6 +1,5 @@
 {
   config,
-  inputs,
   lib,
   ...
 }:
@@ -32,14 +31,11 @@ let
         mountpoint = "/var/log";
         mountOptions = btrfsMountOptions;
       };
-    };
+    }
+    // cfg.extraSubvolumes;
   };
 in
 {
-  imports = [
-    inputs.disko.nixosModules.disko
-  ];
-
   options.stableos.disk = {
     enable = lib.mkOption {
       type = lib.types.bool;
@@ -63,6 +59,21 @@ in
       type = lib.types.str;
       default = "2G";
       description = "Size cap for the ephemeral tmpfs root filesystem.";
+    };
+
+    extraSubvolumes = lib.mkOption {
+      type = lib.types.attrsOf lib.types.attrs;
+      default = { };
+      example = {
+        "@tmp" = {
+          mountpoint = "/tmp";
+          mountOptions = [
+            "compress=zstd"
+            "noatime"
+          ];
+        };
+      };
+      description = "Additional Btrfs subvolumes merged into the root Btrfs pool.";
     };
   };
 

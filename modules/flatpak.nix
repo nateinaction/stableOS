@@ -1,6 +1,5 @@
 {
   config,
-  inputs,
   lib,
   ...
 }:
@@ -8,10 +7,6 @@ let
   cfg = config.stableos.flatpak;
 in
 {
-  imports = [
-    inputs.nix-flatpak.nixosModules.nix-flatpak
-  ];
-
   options.stableos.flatpak = {
     enable = lib.mkOption {
       type = lib.types.bool;

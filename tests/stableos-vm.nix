@@ -1,13 +1,9 @@
 {
-  inputs,
+  self,
   pkgs,
 }:
 pkgs.testers.runNixOSTest {
   name = "stableos-impermanence";
-
-  node.specialArgs = {
-    inherit inputs;
-  };
 
   nodes.machine =
     {
@@ -17,7 +13,7 @@ pkgs.testers.runNixOSTest {
     }:
     {
       imports = [
-        ../modules
+        self.nixosModules.default
       ];
 
       networking.hostName = "vm-test";
@@ -85,6 +81,9 @@ pkgs.testers.runNixOSTest {
     machine.succeed("echo drift > /etc/ephemeral-drift-test")
     machine.succeed("echo keep > /persist/keep-me-test")
     machine.succeed("echo tailscale-state > /var/lib/tailscale/persist-test")
+    machine.succeed(
+        "printf 'top-secret' | systemd-creds encrypt --with-key=host --name=test-cred - /persist/test.cred"
+    )
 
     # Cold reboot (nixosTest runs QEMU with -no-reboot when booting without a
     # bootloader, so shutdown + start simulates a full power cycle wiping tmpfs /).
@@ -96,6 +95,12 @@ pkgs.testers.runNixOSTest {
     machine.fail("test -e /etc/ephemeral-drift-test")
     assert machine.succeed("cat /persist/keep-me-test").strip() == "keep"
     assert machine.succeed("cat /var/lib/tailscale/persist-test").strip() == "tailscale-state"
+    cred_after = machine.succeed(
+        "systemd-creds decrypt --name=test-cred /persist/test.cred -"
+    ).strip()
+    assert cred_after == "top-secret", (
+        f"systemd-creds decrypt mismatch after reboot: {cred_after}"
+    )
 
     machine_id_after = machine.succeed("cat /etc/machine-id").strip()
     assert machine_id_before == machine_id_after, (

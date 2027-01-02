@@ -49,9 +49,9 @@ in
 
     (lib.mkIf cfg.enable {
       nix.gc = {
-        automatic = true;
-        dates = "weekly";
-        options = cfg.gcOptions;
+        automatic = lib.mkDefault true;
+        dates = lib.mkDefault "weekly";
+        options = lib.mkDefault cfg.gcOptions;
       };
     })
   ];

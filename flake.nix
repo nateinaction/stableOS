@@ -20,6 +20,7 @@
 
   outputs =
     inputs@{
+      self,
       nixpkgs,
       git-hooks,
       ...
@@ -35,14 +36,11 @@
       mkHost =
         {
           system ? "x86_64-linux",
-          module,
+          modules,
+          specialArgs ? { },
         }:
         nixpkgs.lib.nixosSystem {
-          inherit system;
-          specialArgs = {
-            inherit inputs;
-          };
-          modules = [ module ];
+          inherit system specialArgs modules;
         };
 
       # One definition: the dev shell installs these as git hooks, and
@@ -125,25 +123,59 @@
     in
     {
       nixosModules = {
-        default = ./modules/profiles/desktop.nix;
-        base = ./modules/profiles/base.nix;
-        desktop = ./modules/profiles/desktop.nix;
-        server = ./modules/profiles/server.nix;
+        default = self.nixosModules.desktop;
+        base = {
+          key = "stableOS#nixosModules.base";
+          imports = [
+            inputs.disko.nixosModules.disko
+            inputs.impermanence.nixosModules.impermanence
+            ./modules/profiles/base.nix
+          ];
+        };
+        desktop = {
+          key = "stableOS#nixosModules.desktop";
+          imports = [
+            self.nixosModules.base
+            inputs.nix-flatpak.nixosModules.nix-flatpak
+            ./modules/profiles/desktop.nix
+          ];
+        };
+        server = {
+          key = "stableOS#nixosModules.server";
+          imports = [
+            self.nixosModules.base
+            ./modules/profiles/server.nix
+          ];
+        };
+        tang-unlock = ./modules/tang-unlock.nix;
         macbook-air-6-2 = ./modules/hardware/macbook-air-6-2.nix;
       };
 
       nixosConfigurations = {
         macbook-air = mkHost {
-          module = ./hosts/macbook-air;
+          modules = [
+            self.nixosModules.desktop
+            self.nixosModules.macbook-air-6-2
+            ./hosts/macbook-air
+          ];
         };
         desktop = mkHost {
-          module = ./hosts/desktop;
+          modules = [
+            self.nixosModules.desktop
+            ./hosts/desktop
+          ];
         };
         server = mkHost {
-          module = ./hosts/server;
+          modules = [
+            self.nixosModules.server
+            ./hosts/server
+          ];
         };
         iso = mkHost {
-          module = ./hosts/iso;
+          specialArgs = {
+            inherit inputs;
+          };
+          modules = [ ./hosts/iso ];
         };
       };
 
@@ -174,7 +206,10 @@
         }
         // nixpkgs.lib.optionalAttrs (pkgs.stdenv.hostPlatform.system == "x86_64-linux") {
           vm-impermanence = import ./tests/stableos-vm.nix {
-            inherit inputs pkgs;
+            inherit self pkgs;
+          };
+          tang-unlock-eval = import ./tests/tang-unlock-eval.nix {
+            inherit nixpkgs self pkgs;
           };
         }
       );
