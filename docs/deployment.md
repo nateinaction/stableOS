@@ -12,10 +12,11 @@ stableOS is structured in layers so individual machines are thin variants (eithe
 
 ## Target hosts
 
-- `macbook-air`: Apple MacBookAir6,2 (`x86_64-linux`), `desktop` profile + `macbook-air-6-2` hardware module (`broadcom_sta`, `applesmc`, `mbpfan`, `thermald`, `intel-vaapi-driver`, SD card reader suspend/resume recovery), pinned `/dev/disk/by-id/ata-APPLE_SSD_SD0128F_132976402814`, LUKS2 + Btrfs.
 - `desktop`: generic `x86_64-linux` workstation (`desktop` profile), `/dev/nvme0n1`, LUKS2 + Btrfs.
 - `server`: generic `x86_64-linux` headless server (`server` profile), `/dev/nvme0n1`, LUKS2 + Btrfs.
 - `iso`: custom minimal NixOS installer ISO (`x86_64-linux`) with `disko`, shared MacBookAir6,2 boot/WiFi drivers, NetworkManager, and `stableos-install`.
+
+Machine-specific personal hosts (with pinned `/dev/disk/by-id/...` paths, usernames, and private upgrade configs) compose `stableOS.nixosModules.*` from a private downstream flake.
 
 ## Where state is stored
 
@@ -44,10 +45,10 @@ stableOS is structured in layers so individual machines are thin variants (eithe
 
 3. Connect to the network (for WiFi on MacBookAir6,2, `nmcli device wifi connect "<SSID>" --ask`).
 
-4. Run the bundled install helper (replace `macbook-air` with `desktop` or `server` for other targets):
+4. Run the bundled install helper (replace `desktop` with `server`, or pass a downstream flake ref as the second argument):
 
    ```bash
-   sudo stableos-install macbook-air
+   sudo stableos-install desktop
    ```
 
    This reads `stableos.disk.device`, `stableos.user.name`, and `stableos.impermanence.persistPath` from the target host config, prints `lsblk` and prompts for confirmation before running `disko --mode destroy,format,mount` (which prompts for the LUKS2 passphrase), atomically creates `/mnt/persist/passwords/<user>` via `mkpasswd -m yescrypt`, and runs `nixos-install --no-root-passwd`.
@@ -71,7 +72,7 @@ stableOS is structured in layers so individual machines are thin variants (eithe
 5. To trigger an upgrade manually:
 
    ```bash
-   sudo nixos-rebuild boot --flake github:nateinaction/stableOS#macbook-air --refresh
+   sudo nixos-rebuild boot --flake github:nateinaction/stableOS#desktop --refresh
    ```
 
 6. To roll back a misbehaving generation, pick the previous generation in the `systemd-boot` menu at boot, or run:
