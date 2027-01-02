@@ -28,7 +28,6 @@ Validate flake schema and evaluate every NixOS configuration from any platform (
 
 ```bash
 nix flake check --no-build --all-systems
-nix eval --raw .#nixosConfigurations.macbook-air.config.system.build.toplevel.drvPath
 nix eval --raw .#nixosConfigurations.desktop.config.system.build.toplevel.drvPath
 nix eval --raw .#nixosConfigurations.server.config.system.build.toplevel.drvPath
 nix eval --raw .#nixosConfigurations.iso.config.system.build.isoImage.drvPath

@@ -8,7 +8,7 @@ The dev, lint, and test toolchain is declared in `flake.nix` (`git-hooks.nix` + 
 - `nix flake check`: run lint/static checks (`pre-commit`) and, on `x86_64-linux`, the `vm-impermanence` QEMU NixOS test.
 - `nix flake check --no-build --all-systems`: validate flake schema and evaluate outputs across all declared systems.
 - `nix fmt`: format all `.nix` files (`nixfmt`) and `.py` files (`ruff format`).
-- `nix eval --raw .#nixosConfigurations.<host>.config.system.build.toplevel.drvPath`: evaluate a host configuration (`macbook-air`, `desktop`, `server`) on any platform (including macOS).
+- `nix eval --raw .#nixosConfigurations.<host>.config.system.build.toplevel.drvPath`: evaluate a host configuration (`desktop`, `server`) on any platform (including macOS).
 - `nix build .#nixosConfigurations.iso.config.system.build.isoImage`: build the custom NixOS installer ISO (`x86_64-linux`).
 - `nixos-rebuild boot --flake .#<host>`: stage a new NixOS generation on a target Linux host.
 

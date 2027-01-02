@@ -23,7 +23,7 @@ let
       host="''${1:-}"
       if [ -z "$host" ]; then
         echo "Usage: stableos-install <host> [flake-ref]" >&2
-        echo "Example: stableos-install macbook-air github:nateinaction/stableOS" >&2
+        echo "Example: stableos-install desktop github:nateinaction/stableOS" >&2
         exit 1
       fi
       flake="''${2:-github:nateinaction/stableOS}"

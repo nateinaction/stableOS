@@ -152,13 +152,6 @@
       };
 
       nixosConfigurations = {
-        macbook-air = mkHost {
-          modules = [
-            self.nixosModules.desktop
-            self.nixosModules.macbook-air-6-2
-            ./hosts/macbook-air
-          ];
-        };
         desktop = mkHost {
           modules = [
             self.nixosModules.desktop
@@ -209,6 +202,9 @@
             inherit self pkgs;
           };
           tang-unlock-eval = import ./tests/tang-unlock-eval.nix {
+            inherit nixpkgs self pkgs;
+          };
+          macbook-air-6-2-eval = import ./tests/macbook-air-6-2-eval.nix {
             inherit nixpkgs self pkgs;
           };
         }
